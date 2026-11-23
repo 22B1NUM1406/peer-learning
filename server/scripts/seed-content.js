@@ -1,6 +1,8 @@
 // Системийн анхны контентыг (scripts/content-data.js) оруулна.
 //   SEED_PASSWORD=... npm run db:seed:content
 //
+// Railway сервер асах бүрд ажиллана (railway.json). SEED_PASSWORD тохируулаагүй, эсвэл
+// контент аль хэдийн орсон бол юу ч хийхгүй. Алдаа гарсан ч сервер асахыг саатуулахгүй.
 // Хичээлийн нэр, код нь МУИС-ийн хичээлийн жагсаалтаас; оюутан, асуулт, хариулт нь зохиомол.
 // Оноо, мэдэгдлийг системийн дүрмээр (тустай +2, тусалсан +10, нэг хүнээс 24 цагт 3) тооцно.
 // Бүх өөрчлөлт нэг транзакцад явна: алдаа гарвал юу ч өөрчлөгдөхгүй.
@@ -25,8 +27,7 @@ try {
   await client.query('COMMIT');
 } catch (err) {
   await client.query('ROLLBACK');
-  console.error(`Алдаа гарч, юу ч өөрчлөгдсөнгүй: ${err.message}`);
-  process.exitCode = 1;
+  console.error(`Контент оруулсангүй: ${err.message}`);
 } finally {
   client.release();
   await pool.end();
@@ -34,10 +35,16 @@ try {
 
 async function seed() {
   const password = process.env.SEED_PASSWORD;
-  if (!password || password.length < 8) throw new Error('SEED_PASSWORD орчны хувьсагчид 8-аас дээш тэмдэгттэй нууц үг өгнө үү');
+  if (!password || password.length < 8) {
+    console.log('Контент: SEED_PASSWORD (8+ тэмдэгт) тохируулаагүй тул алгасав.');
+    return;
+  }
   const emails = data.users.map((u) => `${u.key}${DOMAIN}`);
   const exists = await client.query('SELECT 1 FROM users WHERE email = ANY($1) LIMIT 1', [emails]);
-  if (exists.rowCount) throw new Error('Контент аль хэдийн оруулсан байна');
+  if (exists.rowCount) {
+    console.log('Контент: аль хэдийн оруулсан тул алгасав.');
+    return;
+  }
   console.log(`Өгөгдлийн сан: ${host}`);
 
   // ----- Оюутнууд (нэг hash: бүгд ижил нууц үгтэй)
