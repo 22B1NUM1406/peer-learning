@@ -10,6 +10,7 @@
     "start": "npm --prefix server start",
     "db:migrate": "npm --prefix server run db:migrate",
     "db:seed": "npm --prefix server run db:seed",
+    "db:seed:content": "npm --prefix server run db:seed:content",
     "test": "npm --prefix server test"
   },
   "engines": {
