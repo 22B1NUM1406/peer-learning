@@ -144,6 +144,23 @@ export async function countRecentByUser(userId) {
   return rows[0].n;
 }
 
+// Оюутны "өөрийн" хичээлүүд: туслах хичээл ба сүүлд асуусан, хариулсан хичээлүүд (сүүлийнх нь эхэнд).
+// Асуулт асуухад эдгээрийг жагсаалтын эхэнд гаргана (Хикийн хууль: сонголтыг багасгах).
+export async function mySubjectIds(userId, limit = 8) {
+  const { rows } = await query(
+    `SELECT subject_id AS id, MAX(at) AS last
+       FROM (SELECT subject_id, created_at AS at FROM questions WHERE author_id = $1
+             UNION ALL
+             SELECT q.subject_id, a.created_at FROM answers a JOIN questions q ON q.id = a.question_id WHERE a.author_id = $1
+             UNION ALL
+             SELECT subject_id, '-infinity'::timestamptz FROM user_subjects WHERE user_id = $1) x
+       JOIN subjects s ON s.id = x.subject_id AND s.is_active
+      GROUP BY subject_id ORDER BY last DESC LIMIT $2`,
+    [userId, limit],
+  );
+  return rows.map((r) => r.id);
+}
+
 // ------------------------------------------------------------------ Сэдэв
 // Хичээл доторх сэдэв: асуулт, сорилыг нарийн ангилж, хүндрэлтэй сэдвийг илрүүлэхэд хэрэглэнэ.
 

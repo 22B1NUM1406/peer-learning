@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BookOpen, CircleHelp, Flag, FolderOpen, GraduationCap, House, Library, ListChecks, LogOut, MessageCircle,
+  BookOpen, CircleHelp, Flag, FolderOpen, GraduationCap, House, Library, ListChecks, LogIn, LogOut, MessageCircle,
   MessagesSquare, Plus, Search, Settings, TrendingUp, User, X,
 } from 'lucide-react';
-import { useAuth } from '../lib/auth.jsx';
+import { loginPath, useAuth } from '../lib/auth.jsx';
 import { useApi, useDebounced } from '../lib/hooks.js';
 import { connectSocket } from '../lib/socket.js';
 import NotificationBell from './NotificationBell.jsx';
@@ -14,9 +14,15 @@ import { Avatar } from './ui.jsx';
 export const PROFILE_CHANGED = 'profile:changed';
 export const notifyProfileChanged = () => window.dispatchEvent(new Event(PROFILE_CHANGED));
 
-// Нэвтэрсэн хуудсуудын нийтлэг хүрээ (NFR-06).
+// Хуудсуудын нийтлэг хүрээ (NFR-06).
 // Компьютерт зүүн талын байнгын цэс, таблетад дүрс тэмдэгтэй нарийн цэс, утсанд дээд мөр ба доод навигаци.
+// Нэвтрээгүй зочин асуулт, хичээлийг уншина (хойшлуулсан бүртгэл): цэс нь цөөн, нэвтрэх товчтой.
 export default function Layout() {
+  const { user } = useAuth();
+  return user ? <MemberLayout /> : <GuestLayout />;
+}
+
+function MemberLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -137,8 +143,11 @@ export default function Layout() {
           </Link>
           <GlobalSearch />
           <div className="topbar-right">
-            {/* Утсанд хажуугийн цэс нуугдана: сорил, ахиц руу эндээс орно */}
-            <NavLink to="/quizzes" className="icon-btn top-quiz" aria-label="Сорил" title="Сорил"><ListChecks size={19} /></NavLink>
+            {/* Утсанд мессеж дээд мөрөнд (Якобын хууль: олон аппад мессеж баруун дээд буланд байдаг),
+                доод цэсэнд сорил орно */}
+            <NavLink to="/messages" className="icon-btn top-msg" aria-label="Мессеж" title="Мессеж">
+              <MessageCircle size={19} />{newMessage && <span className="dot" />}
+            </NavLink>
             <NotificationBell />
             <Link to={`/users/${user.id}`} className="top-me" aria-label="Миний профайл"><Avatar name={user.name} size={30} /></Link>
           </div>
@@ -153,10 +162,62 @@ export default function Layout() {
         <NavLink to="/" end><House size={21} />Нүүр</NavLink>
         <NavLink to="/subjects"><BookOpen size={21} />Хичээл</NavLink>
         <NavLink to="/questions/new" className="ask"><span className="ask-ico"><Plus size={19} /></span>Асуух</NavLink>
-        <NavLink to="/messages"><MessageCircle size={21} />Мессеж{newMessage && <span className="dot" />}</NavLink>
+        <NavLink to="/quizzes"><ListChecks size={21} />Сорил</NavLink>
         {isAdmin
           ? <NavLink to="/admin/reports"><Flag size={21} />Админ</NavLink>
           : <NavLink to={`/users/${user.id}`}><User size={21} />Профайл</NavLink>}
+      </nav>
+    </div>
+  );
+}
+
+// Зочны хүрээ: унших цэс, нэвтрэх ба бүртгүүлэх товч. Нэвтэрсний дараа одоогийн хуудас руу буцна.
+function GuestLayout() {
+  const location = useLocation();
+  const onHome = location.pathname === '/';
+  const onSubjects = location.pathname.startsWith('/subjects');
+  const cls = (active) => `nav-item${active ? ' active' : ''}`;
+  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
+
+  return (
+    <div className="shell guest">
+      <aside className="sidebar" aria-label="Үндсэн цэс">
+        <Link to="/" className="brand" aria-label="Нүүр хуудас">
+          <span className="brand-mark"><GraduationCap size={18} /></span>
+          <span className="brand-text">Харилцан суралцах<small>МУИС-ийн оюутнуудад</small></span>
+        </Link>
+        <Link to={loginPath(location, 'register')} className="btn btn-primary side-ask">
+          <User size={17} /><span className="side-label">Бүртгүүлэх</span>
+        </Link>
+        <nav className="side-nav">
+          <Link to="/" className={cls(onHome)} title="Асуултууд"><MessagesSquare size={18} /><span className="side-label">Асуултууд</span></Link>
+          <Link to="/subjects" className={cls(onSubjects)} title="Хичээлүүд"><BookOpen size={18} /><span className="side-label">Хичээлүүд</span></Link>
+        </nav>
+        <div className="side-me guest-card side-label">
+          <p>Асуулт асуух, хариулах, сорил бөглөхийн тулд нэвтэрнэ үү.</p>
+          <Link to={loginPath(location)} className="btn btn-secondary btn-sm full"><LogIn size={15} />Нэвтрэх</Link>
+        </div>
+      </aside>
+
+      <div className="main-col">
+        <header className="topbar">
+          <Link to="/" className="brand brand-mobile" aria-label="Нүүр хуудас">
+            <span className="brand-mark"><GraduationCap size={18} /></span>
+          </Link>
+          <GlobalSearch />
+          <div className="topbar-right">
+            <Link to={loginPath(location)} className="btn btn-secondary btn-sm"><LogIn size={15} />Нэвтрэх</Link>
+          </div>
+        </header>
+        <main className="content" id="main">
+          <Outlet />
+        </main>
+      </div>
+
+      <nav className="bottomnav guest-nav" aria-label="Утасны цэс">
+        <NavLink to="/" end><House size={21} />Нүүр</NavLink>
+        <NavLink to="/subjects"><BookOpen size={21} />Хичээл</NavLink>
+        <NavLink to={loginPath(location, 'register')}><User size={21} />Бүртгүүлэх</NavLink>
       </nav>
     </div>
   );
@@ -168,8 +229,12 @@ function LevelMeter({ level, reputation }) {
   const from = LEVEL_FROM[level.key] ?? 0;
   const pct = level.nextAt ? Math.min(100, Math.round(((reputation - from) / (level.nextAt - from)) * 100)) : 100;
   return (
-    <div className="me-level side-label" title={level.nextAt ? `“${level.nextName}” хүртэл ${level.nextAt - reputation} оноо` : 'Хамгийн дээд түвшин'}>
-      <div className="me-level-row"><span>{reputation} оноо</span><span>{level.nextAt ? `${level.nextName}: ${level.nextAt}` : 'Дээд түвшин'}</span></div>
+    // Зорилгодоо ойртох эффект (goal-gradient): дараагийн цол хүртэл хэдэн оноо үлдсэнийг шууд хэлнэ
+    <div className="me-level side-label" title="Оноо: хариулт “тустай” гэж үнэлэгдвэл +2, “тусалсан” гэж тэмдэглэгдвэл +10">
+      <div className="me-level-row">
+        <span>{reputation} оноо</span>
+        <span>{level.nextAt ? `“${level.nextName}” хүртэл ${level.nextAt - reputation}` : 'Дээд цол'}</span>
+      </div>
       <div className="meter gold"><span style={{ width: `${pct}%` }} /></div>
     </div>
   );

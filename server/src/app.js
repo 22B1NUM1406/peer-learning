@@ -20,6 +20,7 @@ import { resourceRoutes } from './modules/resources/resources.routes.js';
 import { reportRoutes, adminModerationRoutes } from './modules/moderation/moderation.routes.js';
 import { messageRoutes } from './modules/messages/messages.routes.js';
 import { quizRoutes } from './modules/quiz/quiz.routes.js';
+import { publicRoutes } from './modules/public.routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
@@ -75,10 +76,12 @@ export function createApp() {
     res.json({ ok: true });
   });
 
-  // Нэвтрэхгүйгээр ашиглах цорын ганц модуль
+  // Нэвтрэхгүйгээр ашиглах модуль
   api.use('/auth', authRoutes);
+  // Асуулт, хичээлийг нэвтрэлгүйгээр унших (зөвхөн GET, оюутнуудын нэргүй)
+  api.use(publicRoutes);
 
-  // Үүнээс доош бүх API нэвтрэлт шаардана (NFR-03)
+  // Үүнээс доош бүх API нэвтрэлт шаардана (NFR-03). Дээрх унших замуудаас бусад нь
   api.use(requireAuth);
   api.use('/admin/subjects', adminSubjectRoutes);
   api.use('/admin', adminSchoolRoutes);

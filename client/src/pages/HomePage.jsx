@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { CircleHelp, Flame, Library, Plus, SearchX, Sparkles, X } from 'lucide-react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { CircleHelp, Flame, GraduationCap, Library, Plus, SearchX, Sparkles, X } from 'lucide-react';
 import { api } from '../lib/api.js';
-import { useAuth } from '../lib/auth.jsx';
+import { loginPath, useAuth } from '../lib/auth.jsx';
 import { subjectLabel, useApi, useSchools, useSubjects } from '../lib/hooks.js';
 import QuestionCard from '../components/QuestionCard.jsx';
 import CommunitySidebar from '../components/CommunitySidebar.jsx';
@@ -18,8 +18,10 @@ export default function HomePage() {
   const { user } = useAuth();
   const subjects = useSubjects();
   const schools = useSchools();
-  const { data: stats } = useApi('/stats/community');
-  const me = useApi(`/users/${user.id}`);
+  // Зочин (нэвтрээгүй) асуултын жагсаалтыг л харна: самбар, туслах хичээл нь нэвтрэлт шаардана
+  const { data: stats } = useApi(user ? '/stats/community' : null);
+  const me = useApi(user ? `/users/${user.id}` : null);
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const subject = params.get('subject') ?? '';
   const school = params.get('school') ?? '';
@@ -60,7 +62,7 @@ export default function HomePage() {
   // Сургууль сонгосон бол хичээлийн жагсаалтыг тэр сургуулийнхаар хязгаарлана
   const subjectOptions = school ? subjects.filter((s) => String(s.schoolId) === school) : subjects;
   const hasMore = items.length < meta.total;
-  const firstName = user.name.split(/\s+/)[0];
+  const firstName = user?.name.split(/\s+/)[0];
   const filtered = q || subject || school;
   const noHelpSubjects = me.data && me.data.user.helpSubjects.length === 0;
 
@@ -69,7 +71,7 @@ export default function HomePage() {
       <div className="main-pane">
         <header className="page-head home-head">
           <div className="page-head-text">
-            <p className="greeting">Сайн уу, {firstName}!</p>
+            {user && <p className="greeting">Сайн уу, {firstName}!</p>}
             <h1>{TITLES[sort]}</h1>
           </div>
           <Link to="/questions/new" className="btn btn-primary hide-desktop"><Plus size={16} />Асуух</Link>
@@ -130,6 +132,15 @@ export default function HomePage() {
       </div>
 
       <div className="rail">
+        {!user && (
+          <section className="rail-card onboarding">
+            <span className="onb-icon"><GraduationCap size={18} /></span>
+            <h3>МУИС-ийн оюутнуудын харилцан суралцах орон зай</h3>
+            <p>Асуулт, хариултыг чөлөөтэй уншина уу. Асуух, хариулах, сорил бөглөх, ахицаа хянахын тулд бүртгүүлээрэй.</p>
+            <Link to={loginPath(location, 'register')} className="btn btn-primary btn-sm">Бүртгүүлэх</Link>
+            <Link to={loginPath(location)} className="link-btn">Бүртгэлтэй бол нэвтрэх</Link>
+          </section>
+        )}
         {noHelpSubjects && (
           <section className="rail-card onboarding">
             <span className="onb-icon"><Library size={18} /></span>
@@ -139,7 +150,7 @@ export default function HomePage() {
           </section>
         )}
         {me.data && me.data.user.helpSubjects.length > 0 && <HelpQueue subjects={me.data.user.helpSubjects} userId={user.id} />}
-        <CommunitySidebar stats={stats} />
+        {user && <CommunitySidebar stats={stats} />}
       </div>
     </div>
   );

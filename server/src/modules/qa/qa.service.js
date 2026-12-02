@@ -11,7 +11,7 @@ import * as repo from './qa.repo.js';
 
 // Q&A модуль: асуулт, хариулт, сэтгэгдэл, нэр нууцлах (FR-05–FR-10, FR-14, FR-20)
 
-const isAdmin = (u) => u.role === 'admin';
+const isAdmin = (u) => u?.role === 'admin';
 
 async function requireActiveSubject(subjectId) {
   const s = await findSubjectById(subjectId);
@@ -31,29 +31,32 @@ export async function createQuestion(user, data) {
   await requireActiveSubject(data.subjectId);
   await requireTopicOfSubject(data.topicId, data.subjectId);
   const id = await repo.createQuestion({ authorId: user.id, ...data });
-  // FR-28, FR-35: тухайн хичээлд туслах боломжтой оюутнуудад мэдэгдэнэ
-  await notifySubjectHelpers({ subjectId: data.subjectId, questionId: id, exceptUserId: user.id });
-  return id;
+  // FR-28, FR-35: тухайн хичээлд туслах боломжтой оюутнуудад мэдэгдэнэ.
+  // Хэдэн хүнд очсоныг буцааж асуугчид харуулна (Нильсен 1: системийн төлөвийг харуулах).
+  const notified = await notifySubjectHelpers({ subjectId: data.subjectId, questionId: id, exceptUserId: user.id });
+  return { id, notified };
 }
 
-// P4: асуулт, хариултууд, сэтгэгдлүүдийг нэг хариунд нэгтгэнэ
+// P4: асуулт, хариултууд, сэтгэгдлүүдийг нэг хариунд нэгтгэнэ.
+// viewer = null бол нэвтрээгүй зочин: агуулгыг уншина, харин оюутнуудын нэр харагдахгүй (lib/authors.js).
 export async function getQuestion(id, viewer) {
+  const viewerId = viewer?.id ?? 0;
   const q = await repo.getQuestion(id);
   if (!q || (q.is_hidden && !isAdmin(viewer))) throw notFound('Асуулт олдсонгүй');
 
   const [answers, comments, , bookmarked, hints] = await Promise.all([
-    repo.getAnswers(id, viewer.id, { includeHidden: isAdmin(viewer) }),
+    repo.getAnswers(id, viewerId, { includeHidden: isAdmin(viewer) }),
     repo.getComments(id),
-    markReadForQuestion(viewer.id, id),
-    repo.isBookmarked(viewer.id, id),
+    viewer ? markReadForQuestion(viewer.id, id) : null,
+    viewer ? repo.isBookmarked(viewer.id, id) : false,
     repo.listHints(id),
   ]);
-  const isMine = q.author_id === viewer.id;
+  const isMine = q.author_id === viewerId;
 
   const toComment = (c) => ({
     id: c.id, body: c.body, createdAt: c.created_at,
-    author: { id: c.author_id, name: c.author_name },
-    canDelete: c.author_id === viewer.id,
+    author: viewer ? { id: c.author_id, name: c.author_name } : null,
+    canDelete: c.author_id === viewerId,
   });
 
   return {
@@ -75,7 +78,7 @@ export async function getQuestion(id, viewer) {
     acceptedAnswerId: q.accepted_answer_id,
     bookmarkedByMe: bookmarked,
     // FR-06: хариулттай асуултыг мэдлэгийн санд үлдээхийн тулд устгахыг хориглоно
-    canDelete: q.author_id === viewer.id && answers.length === 0,
+    canDelete: q.author_id === viewerId && answers.length === 0,
     comments: comments.filter((c) => c.question_id === q.id).map(toComment),
     answers: answers.map((a) => ({
       id: a.id,
@@ -83,7 +86,7 @@ export async function getQuestion(id, viewer) {
       createdAt: a.created_at,
       isHidden: a.is_hidden,
       author: authorFor(a, viewer),
-      isMine: a.author_id === viewer.id,
+      isMine: a.author_id === viewerId,
       isAccepted: a.is_accepted,
       voteCount: a.vote_count,
       votedByMe: a.voted_by_me,
@@ -92,8 +95,9 @@ export async function getQuestion(id, viewer) {
       verifyCount: a.verify_count,
       isVerified: a.verify_count >= VERIFY_THRESHOLD,
       verifiedByMe: a.verified_by_me,
+      quizCount: a.quiz_count,
       // Тухайн хичээлийн туслагч л баталгаажуулна; өөрийн хариулт, өөрийн асуултын хариултыг биш
-      canVerify: a.viewer_is_helper && a.author_id !== viewer.id && !isMine && !a.is_hidden,
+      canVerify: a.viewer_is_helper && a.author_id !== viewerId && !isMine && !a.is_hidden,
       comments: comments.filter((c) => c.answer_id === a.id).map(toComment),
     })),
   };

@@ -129,6 +129,7 @@ export async function createByStudent({ name, code, schoolId, departmentId }, us
 // ------------------------------------------------------------------ Сэдэв
 
 export const TOPIC_DAILY_LIMIT = 20;
+export const mySubjectIds = (userId) => repo.mySubjectIds(userId);
 
 async function requireActive(subjectId) {
   const s = await repo.findSubjectById(subjectId);

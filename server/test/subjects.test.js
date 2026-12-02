@@ -17,9 +17,9 @@ beforeEach(async () => {
 });
 after(() => pool.end());
 
-test('нэвтрээгүй хэрэглэгч хичээлийн жагсаалт харахгүй', async () => {
-  const res = await api().get('/api/subjects');
-  assert.equal(res.status, 401);
+test('нэвтрээгүй хэрэглэгч хичээлийн жагсаалтыг уншина, харин хичээл нэмэхгүй', async () => {
+  assert.equal((await api().get('/api/subjects')).status, 200);
+  assert.equal((await api().post('/api/subjects').send({ name: 'Шинэ хичээл' })).status, 401);
 });
 
 test('админ хичээл нэмж, оюутан жагсаалтад харна', async () => {

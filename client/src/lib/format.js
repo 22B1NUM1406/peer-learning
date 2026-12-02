@@ -8,7 +8,10 @@ export function timeAgo(value) {
   if (h < 24) return `${h} цагийн өмнө`;
   const d = Math.round(h / 24);
   if (d < 7) return `${d} өдрийн өмнө`;
-  return new Date(value).toLocaleDateString('mn-MN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  // Хөтөч монгол хэлний огнооны форматыг дэмждэггүй үед 11/23/2026 гэж гардаг байв: гараар бүрдүүлнэ
+  const dt = new Date(value);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}.${pad(dt.getMonth() + 1)}.${pad(dt.getDate())}`;
 }
 
 export function fileSize(bytes) {

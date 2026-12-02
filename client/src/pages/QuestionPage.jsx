@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Award, BookOpen, Bookmark, BookmarkCheck, Bot, Check, CircleCheck, Hourglass, Lightbulb, ListChecks,
   MessageSquareText, Pencil, ShieldCheck, Sparkles, ThumbsUp, Trash2,
 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi } from '../lib/hooks.js';
-import { useAuth } from '../lib/auth.jsx';
+import { loginPath, useAuth } from '../lib/auth.jsx';
 import { useFeedback } from '../lib/feedback.jsx';
 import { timeAgo } from '../lib/format.js';
-import { Avatar, ErrorText, Loading } from '../components/ui.jsx';
+import { Avatar, ErrorText, InfoTip, Loading } from '../components/ui.jsx';
 import RichText from '../components/RichText.jsx';
 import MarkdownEditor from '../components/MarkdownEditor.jsx';
 import ReportButton from '../components/ReportButton.jsx';
@@ -20,7 +20,7 @@ import { VERIFY_THRESHOLD } from '../lib/learning.js';
 export default function QuestionPage() {
   const { id } = useParams();
   const { data, error, loading, reload } = useApi(`/questions/${id}`);
-  const { refresh } = useAuth();
+  const { user, refresh } = useAuth();
   const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
 
@@ -86,17 +86,17 @@ export default function QuestionPage() {
           <div className="post-foot">
             <div className="actions">
               {/* FR-34: хадгалах — дараа унших, шинэ хариулт ирэхэд мэдэгдэл авах */}
-              <button
+              {user && <button
                 className={`chip-btn ${q.bookmarkedByMe ? 'on' : ''}`} aria-pressed={q.bookmarkedByMe}
                 onClick={() => run(() => api(`/questions/${q.id}/bookmark`, { method: q.bookmarkedByMe ? 'DELETE' : 'PUT' }),
                   q.bookmarkedByMe ? 'Хадгалснаас хаслаа' : 'Хадгаллаа. Шинэ хариулт ирэхэд мэдэгдэнэ')}
                 title="Хадгалсан асуултад шинэ хариулт ирэхэд мэдэгдэл авна"
               >
                 {q.bookmarkedByMe ? <><BookmarkCheck size={14} />Хадгалсан</> : <><Bookmark size={14} />Хадгалах</>}
-              </button>
+              </button>}
               {q.isMine && <Link to={`/questions/${q.id}/edit`} className="link-btn"><Pencil size={14} />Засах</Link>}
               {q.canDelete && <button className="link-btn danger" onClick={deleteQuestion}><Trash2 size={14} />Устгах</button>}
-              {!q.isMine && <ReportButton targetType="question" targetId={q.id} />}
+              {user && !q.isMine && <ReportButton targetType="question" targetId={q.id} />}
             </div>
             <PostAuthor verb="асуусан" author={q.author} createdAt={q.createdAt} anonymous={q.isAnonymous} />
           </div>
@@ -129,7 +129,9 @@ export default function QuestionPage() {
           ))}
         </ul>
 
-        <AnswerForm questionId={q.id} isMine={q.isMine} onDone={() => run(async () => {}, 'Хариулт нийтлэгдлээ')} />
+        {user
+          ? <AnswerForm questionId={q.id} isMine={q.isMine} onDone={() => run(async () => {}, 'Хариулт нийтлэгдлээ')} />
+          : <GuestCta />}
       </article>
 
       <div className="rail">
@@ -154,6 +156,7 @@ function StatusPill({ state }) {
 
 // Нийтлэлийн зохиогчийн хайрцаг: нэр, оноо, түвшин, тухайн хичээлийн туршлага (FR-32)
 function PostAuthor({ verb, author, createdAt, anonymous, level, helped }) {
+  const { user } = useAuth();
   return (
     <div className={`post-author ${verb === 'асуусан' ? 'asker' : ''}`}>
       <span className="post-author-when">{timeAgo(createdAt)} {verb}</span>
@@ -175,7 +178,8 @@ function PostAuthor({ verb, author, createdAt, anonymous, level, helped }) {
       ) : (
         <div className="post-author-who">
           <span className="anon-avatar lg" aria-hidden="true" />
-          <span className="anon">Нэрээ нуусан оюутан</span>
+          {/* Зочинд оюутнуудын нэр харагдахгүй (нэрээ нуусан биш) */}
+          <span className="anon">{user ? 'Нэрээ нуусан оюутан' : 'МУИС-ийн оюутан'}</span>
         </div>
       )}
     </div>
@@ -183,10 +187,16 @@ function PostAuthor({ verb, author, createdAt, anonymous, level, helped }) {
 }
 
 function Answer({ a, question, run, confirm }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [editing, setEditing] = useState(false);
   const [body, setBody] = useState(a.body);
 
-  const toggleVote = () => run(() => api(`/answers/${a.id}/vote`, { method: a.votedByMe ? 'DELETE' : 'POST' }));
+  // Зочин үнэлэх гэвэл нэвтрээд энэ хуудас руу буцаж ирнэ
+  const toggleVote = () => (user
+    ? run(() => api(`/answers/${a.id}/vote`, { method: a.votedByMe ? 'DELETE' : 'POST' }))
+    : navigate(loginPath(location)));
   const toggleVerify = () => run(() => api(`/answers/${a.id}/verification`, { method: a.verifiedByMe ? 'DELETE' : 'PUT' }),
     a.verifiedByMe ? 'Баталгаажуулалтаа буцаалаа' : 'Зөв гэж баталгаажууллаа');
   const toggleAccept = () => run(() => api(`/questions/${question.id}/accepted`, {
@@ -212,6 +222,7 @@ function Answer({ a, question, run, confirm }) {
               <ShieldCheck size={15} />Баталгаажсан · {a.verifyCount} туслагч
             </span>
           )}
+          <InfoTip label="“Тусалсан” ба “Баталгаажсан”-ын ялгаа"><VerifyExplain /></InfoTip>
         </div>
       )}
       <div className="answer-body">
@@ -255,20 +266,29 @@ function Answer({ a, question, run, confirm }) {
                   {!a.isVerified && <span className="verify-count">{a.verifyCount}/{VERIFY_THRESHOLD}</span>}
                 </button>
               )}
+              {a.canVerify && !a.verifiedByMe && <InfoTip label="Баталгаажуулах гэж юу вэ"><VerifyExplain /></InfoTip>}
               {!a.canVerify && !a.isVerified && a.verifyCount > 0 && (
                 <span className="muted small"><ShieldCheck size={13} /> {a.verifyCount}/{VERIFY_THRESHOLD} баталгаажуулалт</span>
               )}
-              {a.isVerified && (
+              {user && a.isVerified && (
                 <Link to={`/quizzes/new?answer=${a.id}`} className="link-btn" title="Энэ баталгаажсан тайлбараас сорилын асуулт зохионо">
                   <ListChecks size={14} />Сорил зохиох
                 </Link>
               )}
               {a.isMine && !editing && <button className="link-btn" onClick={() => setEditing(true)}><Pencil size={14} />Засах</button>}
               {a.isMine && <button className="link-btn danger" onClick={remove}><Trash2 size={14} />Устгах</button>}
-              {!a.isMine && <ReportButton targetType="answer" targetId={a.id} />}
+              {user && !a.isMine && <ReportButton targetType="answer" targetId={a.id} />}
             </div>
             <PostAuthor verb="хариулсан" author={a.author} createdAt={a.createdAt} level={a.author?.level} helped={a.authorAcceptedInSubject} />
           </div>
+          {/* Хариулагч өөрийн мэдлэгийг хамгийн сайн мэднэ: баталгаажсан хариултаас нь сорил зохиохыг санал болгоно */}
+          {a.isMine && a.isVerified && a.quizCount === 0 && (
+            <div className="quiz-suggest">
+              <ListChecks size={16} />
+              <span className="grow">Таны хариулт баталгаажлаа. Үүнээс сорил зохиовол бусад оюутан мэдлэгээ шалгаж, та ч ойлголтоо бататгана.</span>
+              <Link to={`/quizzes/new?answer=${a.id}`} className="btn btn-primary btn-sm">Сорил зохиох</Link>
+            </div>
+          )}
           <Comments comments={a.comments} postUrl={`/answers/${a.id}/comments`} onChange={(msg) => run(async () => {}, msg)} />
         </div>
       </div>
@@ -276,8 +296,34 @@ function Answer({ a, question, run, confirm }) {
   );
 }
 
+// Зочинд: хариулах, үнэлэхийн тулд нэвтрэх. Нэвтэрсний дараа энэ асуулт руу буцна.
+function GuestCta() {
+  const location = useLocation();
+  return (
+    <section className="guest-cta panel">
+      <div className="grow">
+        <h2>Хариулт бичих эсвэл асуух уу?</h2>
+        <p className="muted small">Бүртгүүлбэл хариулж, “тустай” гэж үнэлж, асуултаа хадгалах боломжтой. Оюутнуудын нэр нэвтэрсний дараа харагдана.</p>
+      </div>
+      <Link to={loginPath(location, 'register')} className="btn btn-primary">Бүртгүүлэх</Link>
+      <Link to={loginPath(location)} className="btn btn-secondary">Нэвтрэх</Link>
+    </section>
+  );
+}
+
+function VerifyExplain() {
+  return (
+    <>
+      <strong>“Тусалсан”</strong>-ыг асуусан оюутан тэмдэглэдэг: хариулт өөрт нь тусалсан гэсэн үг.{' '}
+      <strong>“Баталгаажсан”</strong> гэдэг нь энэ хичээлийн {VERIFY_THRESHOLD} туслагч хариултыг зөв гэж үнэлсэн.
+      Зөвхөн баталгаажсан хариултаас сорил зохионо.
+    </>
+  );
+}
+
 // FR-14: богино сэтгэгдэл
 function Comments({ comments, postUrl, onChange }) {
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [error, setError] = useState(null);
@@ -303,15 +349,17 @@ function Comments({ comments, postUrl, onChange }) {
           {comments.map((c) => (
             <li key={c.id}>
               <span className="comment-body">{c.body}</span>
-              <Link to={`/users/${c.author.id}`} className="comment-author">{c.author.name}</Link>
+              {c.author
+                ? <Link to={`/users/${c.author.id}`} className="comment-author">{c.author.name}</Link>
+                : <span className="comment-author muted">оюутан</span>}
               {c.canDelete
                 ? <button className="link-btn small danger" onClick={() => remove(c.id)}>устгах</button>
-                : <ReportButton targetType="comment" targetId={c.id} label="мэдээлэх" />}
+                : user && <ReportButton targetType="comment" targetId={c.id} label="мэдээлэх" />}
             </li>
           ))}
         </ul>
       )}
-      {open ? (
+      {!user ? null : open ? (
         <form onSubmit={submit} className="comment-form">
           <input value={text} onChange={(e) => setText(e.target.value)} minLength={2} maxLength={500}
             placeholder="Тодруулах асуулт, богино сэтгэгдэл" required autoFocus aria-label="Сэтгэгдэл" />
@@ -394,7 +442,21 @@ function RelatedQuestions({ questionId }) {
 function HintPanel({ q, reload }) {
   const { toast } = useFeedback();
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState('');
   if (!q.isMine && q.hints.length === 0) return null;
+
+  // Оролдлогоо энд шууд бичээд сэжүүр авна: засах хуудас руу шилжих алхмыг хасав
+  const saveAttemptAndHint = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api(`/questions/${q.id}`, { method: 'PATCH', body: { attempt } });
+      await api(`/questions/${q.id}/hints`, { method: 'POST' });
+      setAttempt('');
+      await reload();
+    } catch (err) { toast(err.message, { tone: 'error' }); await reload(); }
+    setBusy(false);
+  };
 
   const request = async () => {
     setBusy(true);
@@ -421,10 +483,18 @@ function HintPanel({ q, reload }) {
         )}
       </div>
       {q.isMine && !q.attempt && (
-        <p className="hint-need">
-          Сэжүүр авахын тулд эхлээд өөрөө юу оролдсоноо бичнэ үү.{' '}
-          <Link to={`/questions/${q.id}/edit`}>Оролдлого нэмэх</Link>
-        </p>
+        <form className="hint-attempt" onSubmit={saveAttemptAndHint}>
+          <label htmlFor="hint-attempt" className="hint-need">Сэжүүр авахын өмнө өөрөө юу оролдсон, хаана гацсанаа бичнэ үү.</label>
+          <textarea id="hint-attempt" rows={3} minLength={10} maxLength={5000} required value={attempt}
+            onChange={(e) => setAttempt(e.target.value)}
+            placeholder="Жишээ нь: хоёр stack үүсгэсэн, гэхдээ аль stack-аас хэзээ хуулахаа ойлгохгүй байна." />
+          <div className="row-end">
+            <span className="muted small grow">Оролдлого тань асуултын доор бусдад харагдана.</span>
+            <button className="btn btn-primary btn-sm" disabled={busy || attempt.trim().length < 10}>
+              <Lightbulb size={15} />{busy ? 'Бодож байна…' : 'Хадгалаад сэжүүр авах'}
+            </button>
+          </div>
+        </form>
       )}
       {q.hints.length > 0 && (
         <ol className="hint-list">

@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom';
-import { TrendingUp } from 'lucide-react';
+import { Layers, TrendingUp } from 'lucide-react';
 import { useSubjects } from '../lib/hooks.js';
 import QuizList from '../components/QuizList.jsx';
 import { PageHeader } from '../components/ui.jsx';
@@ -17,6 +17,7 @@ export default function QuizzesPage() {
         sub="Оюутнууд баталгаажсан хариултаас зохиосон асуултууд. Бодож, тайлбарыг уншаад мэдлэгээ бататгаарай."
         actions={(
           <>
+          <Link to={`/quizzes/practice${subject ? `?subject=${subject}` : ''}`} className="btn btn-primary"><Layers size={16} />5 асуултаар давтах</Link>
           <Link to="/progress" className="btn btn-secondary"><TrendingUp size={16} />Миний ахиц</Link>
           <select value={subject} onChange={(e) => setParams(e.target.value ? { subject: e.target.value } : {})} aria-label="Хичээлээр шүүх">
             <option value="">Бүх хичээл</option>

@@ -156,6 +156,29 @@ export async function deleteQuiz(id) {
   await query('DELETE FROM quiz_questions WHERE id = $1', [id]);
 }
 
+// Давтлагын багц: бодоогүй сорил эхэнд, дараа нь сүүлд алдсан, дараа нь эртхэн бодсон.
+// review = true бол зөвхөн сүүлд буруу хариулсан сорилууд. Өөрийн зохиосныг оруулахгүй.
+export async function practiceIds({ userId, subjectId, topicId, review, size }) {
+  const { rows } = await query(
+    `SELECT qq.id
+       FROM quiz_questions qq
+       JOIN questions sq ON sq.id = qq.source_question_id
+       LEFT JOIN LATERAL (
+         SELECT at.is_correct, at.created_at FROM quiz_attempts at
+          WHERE at.user_id = $1 AND at.quiz_question_id = qq.id
+          ORDER BY at.created_at DESC, at.id DESC LIMIT 1) l ON TRUE
+      WHERE ${VISIBLE} AND qq.author_id <> $1
+        AND ($2::int IS NULL OR qq.subject_id = $2)
+        AND ($3::int IS NULL OR qq.topic_id = $3)
+        AND (NOT $4 OR l.is_correct = FALSE)
+      ORDER BY CASE WHEN l.is_correct IS NULL THEN 0 WHEN NOT l.is_correct THEN 1 ELSE 2 END,
+               l.created_at NULLS FIRST, random()
+      LIMIT $5`,
+    [userId, subjectId ?? null, topicId ?? null, review, size],
+  );
+  return rows.map((r) => r.id);
+}
+
 // ------------------------------------------------------------------- Ахиц
 
 // Зөвхөн тухайн оюутанд харагдана (GET /api/me/progress)

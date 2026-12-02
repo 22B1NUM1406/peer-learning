@@ -29,12 +29,12 @@ export default function CommunitySidebar({ stats }) {
         </section>
       )}
 
+      {/* Хоосон хэсэг "энд хэн ч алга" гэсэн дохио өгдөг (нийгмийн нотолгооны эсрэг) тул харуулахгүй */}
+      {trendingSubjects.length > 0 && (
       <section className="rail-card side-card">
         <h3><TrendingUp size={15} />Идэвхтэй хичээлүүд</h3>
         <p className="side-sub">Сүүлийн {days} хоногт асуусан асуултын тоо</p>
-        {trendingSubjects.length === 0
-          ? <p className="side-empty">Энэ долоо хоногт асуулт алга.</p>
-          : (
+        {(
             <ul className="trend-list">
               {trendingSubjects.map((s) => (
                 <li key={s.id}>
@@ -48,13 +48,13 @@ export default function CommunitySidebar({ stats }) {
             </ul>
           )}
       </section>
+      )}
 
+      {topContributors.length > 0 && (
       <section className="rail-card side-card">
         <h3><Award size={15} />Хамгийн их тусалсан</h3>
         <p className="side-sub">Нийт оноогоор: “тустай” +2, “тусалсан” +10</p>
-        {topContributors.length === 0
-          ? <p className="side-empty">Одоогоор оноо авсан оюутан алга.</p>
-          : (
+        {(
             <ol className="side-list ranked">
               {topContributors.map((u, i) => (
                 <li key={u.id}>
@@ -69,13 +69,13 @@ export default function CommunitySidebar({ stats }) {
             </ol>
           )}
       </section>
+      )}
 
+      {activeStudents.length > 0 && (
       <section className="rail-card side-card">
         <h3><Users size={15} />Идэвхтэй оюутнууд</h3>
         <p className="side-sub">Сүүлийн {days} хоногт хамгийн их хариулсан</p>
-        {activeStudents.length === 0
-          ? <p className="side-empty">Энэ долоо хоногт хариулт алга.</p>
-          : (
+        {(
             <ul className="side-list">
               {activeStudents.map((u) => (
                 <li key={u.id}>
@@ -89,6 +89,7 @@ export default function CommunitySidebar({ stats }) {
             </ul>
           )}
       </section>
+      )}
     </aside>
   );
 }

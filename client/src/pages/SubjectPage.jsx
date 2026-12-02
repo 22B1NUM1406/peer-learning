@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, FileText, FolderOpen, ImageIcon, Link2, ListChecks, MessageSquarePlus, MessagesSquare, Plus, Trash2, TriangleAlert, Users } from 'lucide-react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { BookOpen, FileText, FolderOpen, ImageIcon, Layers, Link2, ListChecks, MessageSquarePlus, MessagesSquare, Plus, Trash2, TriangleAlert, Users } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi } from '../lib/hooks.js';
-import { useAuth } from '../lib/auth.jsx';
+import { loginPath, useAuth } from '../lib/auth.jsx';
 import { useFeedback } from '../lib/feedback.jsx';
 import { notifyProfileChanged } from '../components/Layout.jsx';
 import { fileSize, timeAgo } from '../lib/format.js';
@@ -17,7 +17,10 @@ import { Avatar, Empty, ErrorText, Loading, Tabs } from '../components/ui.jsx';
 export default function SubjectPage() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') ?? 'questions';
+  const { user } = useAuth();
+  const location = useLocation();
+  // Зочин зөвхөн асуултуудыг уншина; сорил, материал, туслагчид нэвтрэлт шаардана
+  const tab = user ? params.get('tab') ?? 'questions' : 'questions';
   const { data, error } = useApi(`/subjects/${id}`);
 
   if (error) return <ErrorText error={error} />;
@@ -42,12 +45,28 @@ export default function SubjectPage() {
         </div>
       </header>
       <Tabs
-        tabs={[['questions', 'Асуултууд', MessagesSquare, sj.questionCount], ['quizzes', 'Сорил', ListChecks], ['resources', 'Материал', FolderOpen], ['helpers', 'Туслах боломжтой оюутнууд', Users]]}
+        tabs={user
+          ? [['questions', 'Асуултууд', MessagesSquare, sj.questionCount], ['quizzes', 'Сорил', ListChecks], ['resources', 'Материал', FolderOpen], ['helpers', 'Туслах боломжтой оюутнууд', Users]]
+          : [['questions', 'Асуултууд', MessagesSquare, sj.questionCount]]}
         value={tab}
         onChange={(t) => setParams(t === 'questions' ? {} : { tab: t }, { replace: true })}
       />
+      {!user && (
+        <p className="guest-note">
+          Энэ хичээлийн сорил, материал, туслагчдыг харахын тулд <Link to={loginPath(location)}>нэвтэрнэ</Link> үү.
+        </p>
+      )}
       {tab === 'questions' && <SubjectQuestions subjectId={id} />}
-      {tab === 'quizzes' && <><HardQuizzes subjectId={id} /><QuizList subjectId={id} showSubject={false} /></>}
+      {tab === 'quizzes' && (
+        <>
+          <div className="practice-cta">
+            <span className="grow">Энэ хичээлийн сорилоос 5 асуултыг дараалан бодож, мэдлэгээ шалгаарай.</span>
+            <Link to={`/quizzes/practice?subject=${id}`} className="btn btn-primary btn-sm"><Layers size={15} />Давтлага эхлүүлэх</Link>
+          </div>
+          <HardQuizzes subjectId={id} />
+          <QuizList subjectId={id} showSubject={false} />
+        </>
+      )}
       {tab === 'resources' && <Resources subjectId={id} />}
       {tab === 'helpers' && <Helpers subjectId={id} />}
     </>

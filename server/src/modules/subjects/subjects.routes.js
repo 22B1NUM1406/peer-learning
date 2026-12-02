@@ -5,7 +5,8 @@ import * as c from './subjects.controller.js';
 // /api/subjects — нэвтэрсэн бүх хэрэглэгч
 export const subjectRoutes = Router();
 subjectRoutes.get('/', requireAuth, c.list);
-subjectRoutes.get('/similar', requireAuth, c.similar);   // '/:id'-ээс өмнө байх ёстой
+subjectRoutes.get('/similar', requireAuth, c.similar);
+subjectRoutes.get('/mine', requireAuth, c.mine);       // '/:id'-ээс өмнө   // '/:id'-ээс өмнө байх ёстой
 subjectRoutes.post('/', requireAuth, c.createByStudent); // FR-27
 subjectRoutes.get('/:id', requireAuth, c.get);
 subjectRoutes.get('/:id/topics', requireAuth, c.listTopics);

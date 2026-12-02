@@ -1,18 +1,22 @@
 import { useState } from 'react';
 import { GraduationCap } from 'lucide-react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
 
 // P1: Нэвтрэх / Бүртгэл (FR-01, FR-02, UC-01). Нэг маягт, хоёр таб.
 export default function AuthPage() {
   const { user, login, register } = useAuth();
   const navigate = useNavigate();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [params] = useSearchParams();
+  // Зөвхөн сайтын доторх замыг зөвшөөрнө (//evil.com гэх мэт гадаад холбоос руу шилжүүлэхгүй)
+  const rawNext = params.get('next') ?? '/';
+  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
+  const [mode, setMode] = useState(params.get('mode') === 'register' ? 'register' : 'login'); // 'login' | 'register'
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={next} replace />;
 
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
@@ -23,7 +27,7 @@ export default function AuthPage() {
     try {
       if (mode === 'login') await login(form.email, form.password);
       else await register(form.name, form.email, form.password);
-      navigate('/'); // UC-01 (4): нүүр хуудас руу
+      navigate(next); // UC-01 (4): нүүр хуудас эсвэл нэвтрэхээс өмнө байсан хуудас руу
     } catch (err) {
       setError(err.message);
     } finally {

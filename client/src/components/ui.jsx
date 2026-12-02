@@ -1,5 +1,6 @@
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleAlert, EyeOff, Inbox, RotateCw } from 'lucide-react';
+import { CircleAlert, EyeOff, Inbox, Info, RotateCw } from 'lucide-react';
 import { initials, timeAgo } from '../lib/format.js';
 
 // Олон хуудсанд давтагддаг жижиг бүрэлдэхүүнүүд
@@ -131,4 +132,20 @@ export function SchoolOptions({ schools, valueKey = 'id', full = false }) {
   const option = (s) => <option key={s.id} value={s[valueKey]}>{full ? `${s.shortName} — ${s.name}` : s.shortName}</option>;
   if (groups.length < 2) return schools.map(option);
   return groups.map((g) => <optgroup key={g.kind} label={g.kind}>{g.items.map(option)}</optgroup>);
+}
+
+// Ойлголтыг тухайн газарт нь тайлбарлах жижиг "i" товч (Нильсен 10: тусламжийг хэрэгтэй үед нь).
+// Дарахад доор нь тайлбар нээгдэнэ; гарнаас ашиглах боломжтой, дэлгэц уншигч aria-expanded-ийг уншина.
+export function InfoTip({ label = 'Тайлбар', children }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <span className="infotip">
+      <button type="button" className="infotip-btn" aria-label={label} aria-expanded={open} aria-controls={id}
+        onClick={() => setOpen(!open)}>
+        <Info size={14} />
+      </button>
+      {open && <span id={id} role="note" className="infotip-body">{children}</span>}
+    </span>
+  );
 }

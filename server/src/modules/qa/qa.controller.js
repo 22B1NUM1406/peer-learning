@@ -14,7 +14,7 @@ const attemptParam = (v) => (v === undefined ? undefined : v === null || (typeof
 
 export async function createQuestion(req, res) {
   const b = req.body ?? {};
-  const id = await service.createQuestion(req.user, {
+  const { id, notified } = await service.createQuestion(req.user, {
     title: requireString(b.title, 'Гарчиг', TITLE),
     body: requireString(b.body, 'Агуулга', BODY),
     subjectId: requireId(b.subjectId, 'Хичээл'),
@@ -22,7 +22,7 @@ export async function createQuestion(req, res) {
     topicId: topicParam(b.topicId) ?? null,
     attempt: attemptParam(b.attempt) ?? null,
   });
-  res.status(201).json({ id });
+  res.status(201).json({ id, notified });
 }
 
 export async function getQuestion(req, res) {

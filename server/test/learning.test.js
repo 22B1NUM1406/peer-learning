@@ -291,3 +291,49 @@ test('хичээлийн алдаа ихтэй сорил: 5-аас доош о�
   assert.equal(hard.quizzes[0].topicName, 'Рекурс');
   assert.ok(!JSON.stringify(hard).includes('Оюутан'));
 });
+
+// ------------------------------------------------------------- UX засварууд
+
+test('асуулт нийтлэхэд хэдэн туслагчид мэдэгдэл очсоныг буцаана', async () => {
+  const res = await as(asker).post('/api/questions', {
+    title: 'Queue-г хоёр stack-аар хэрэгжүүлэх', body: 'Аль stack-аас хэзээ хуулахыг ойлгохгүй байна', subjectId: subject,
+  });
+  assert.equal(res.status, 201);
+  assert.equal(res.body.notified, 2);
+  const none = await as(asker).post('/api/questions', {
+    title: 'Графын богино зам', body: 'Dijkstra алгоритмын санааг ойлгохгүй байна', subjectId: other,
+  });
+  assert.equal(none.body.notified, 0);
+});
+
+test('өөрийн хичээлүүд: туслах болон сүүлд асуусан хичээл', async () => {
+  await askQuestion(asker, other);
+  assert.deepEqual((await as(asker).get('/api/subjects/mine')).body.subjectIds, [other]);
+  assert.deepEqual((await as(helper1).get('/api/subjects/mine')).body.subjectIds, [subject]);
+});
+
+test('хариултаас зохиосон сорилын тоо (сорил санал болгоход)', async () => {
+  const { q, a } = await verifiedAnswer();
+  const before = (await as(helper1).get(`/api/questions/${q}`)).body.question.answers[0];
+  assert.equal(before.quizCount, 0);
+  await createQuiz(asker, a);
+  assert.equal((await as(helper1).get(`/api/questions/${q}`)).body.question.answers[0].quizCount, 1);
+});
+
+test('давтлагын багц: бодоогүй нь эхэнд, өөрийн сорил орохгүй; review нь зөвхөн алдсан', async () => {
+  const { a } = await verifiedAnswer();
+  const ids = [];
+  for (let i = 0; i < 3; i += 1) ids.push(await createQuiz(asker, a, { prompt: `Рекурсийн суурь нөхцөлийн асуулт ${i + 1}` }));
+  const mineToo = await createQuiz(outsider, a, { prompt: 'Номины өөрийн зохиосон сорил' });
+
+  const opts = async (id) => (await as(outsider).get(`/api/quizzes/${id}`)).body.quiz.options;
+  await as(outsider).post(`/api/quizzes/${ids[0]}/attempts`, { optionId: (await opts(ids[0]))[0].id });   // зөв
+  await as(outsider).post(`/api/quizzes/${ids[1]}/attempts`, { optionId: (await opts(ids[1]))[2].id });   // буруу
+
+  const pack = (await as(outsider).get(`/api/quizzes/practice?subject=${subject}`)).body.quizIds;
+  assert.deepEqual(pack, [ids[2], ids[1], ids[0]]);
+  assert.ok(!pack.includes(mineToo));
+  const review = (await as(outsider).get('/api/quizzes/practice?mode=review')).body.quizIds;
+  assert.deepEqual(review, [ids[1]]);
+  assert.equal((await as(outsider).get('/api/quizzes/practice?mode=x')).status, 400);
+});

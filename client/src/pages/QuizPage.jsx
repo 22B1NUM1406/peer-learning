@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CircleCheck, CircleX, MessageSquarePlus, RotateCcw, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CircleCheck, CircleX, Layers, MessageSquarePlus, RotateCcw, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi } from '../lib/hooks.js';
 import { useFeedback } from '../lib/feedback.jsx';
@@ -11,6 +11,12 @@ import { MIN_ATTEMPTS_FOR_STATS } from '../lib/learning.js';
 // 2-р шат: сорил бөглөх. Хариулсны дараа зөв хариулт, тайлбар, эх асуулт харагдана (сэргээн санах замаар суралцах).
 export default function QuizPage() {
   const { id } = useParams();
+  return <div className="narrow"><QuizRunner key={id} id={id} /></div>;
+}
+
+// Нэг сорилыг бөглүүлнэ. practice = { index, total, onNext(isCorrect) } өгвөл давтлагын багцын нэг алхам:
+// хариулсны дараа "Дараагийн асуулт" товч гарна.
+export function QuizRunner({ id, practice }) {
   const { data, error, loading, reload } = useApi(`/quizzes/${id}`);
   const { toast, confirm } = useFeedback();
   const navigate = useNavigate();
@@ -20,13 +26,14 @@ export default function QuizPage() {
   const [busy, setBusy] = useState(false);
   const started = useRef(Date.now());
 
-  if (loading && !data) return <div className="narrow"><Loading /></div>;
-  if (error) return <div className="narrow"><ErrorText error={error} onRetry={reload} /></div>;
+  if (loading && !data) return <Loading />;
+  if (error) return <ErrorText error={error} onRetry={reload} />;
   const z = data.quiz;
 
   // Өмнө бөглөсөн бол үр дүнг харуулна; "Дахин бодох" дарвал шинээр бөглөнө
-  const answered = !retry && (result || (z.myLastAttempt && !z.isMine)) ;
-  const shown = result ?? (z.myLastAttempt ? { isCorrect: z.myLastAttempt.isCorrect, optionId: z.myLastAttempt.optionId } : null);
+  // Давтлагын багцад өмнөх оролдлогыг харуулахгүй: дахин шинээр бодуулна
+  const answered = practice ? !!result : !retry && (result || (z.myLastAttempt && !z.isMine));
+  const shown = result ?? (!practice && z.myLastAttempt ? { isCorrect: z.myLastAttempt.isCorrect, optionId: z.myLastAttempt.optionId } : null);
   const correctId = result?.correctOptionId ?? z.correctOptionId;
   const explanation = result?.explanation ?? z.explanation;
 
@@ -67,13 +74,22 @@ export default function QuizPage() {
   };
 
   return (
-    <div className="narrow">
+    <>
+      {practice ? (
+        <div className="practice-head">
+          <span className="strong">Давтлага · {practice.index + 1}/{practice.total}</span>
+          <span className="practice-dots" aria-hidden="true">
+            {Array.from({ length: practice.total }, (_, i) => <span key={i} className={i < practice.index ? 'done' : i === practice.index ? 'now' : ''} />)}
+          </span>
+        </div>
+      ) : (
       <nav className="crumbs" aria-label="Байршил">
         <Link to="/quizzes" className="back-link"><ArrowLeft size={15} />Сорил</Link>
         <span aria-hidden="true">/</span>
         <Link to={`/subjects/${z.subject.id}?tab=quizzes`}>{z.subject.name}</Link>
         {z.topic && <><span aria-hidden="true">/</span><span className="crumb-topic">{z.topic.name}</span></>}
       </nav>
+      )}
 
       <section className="panel quiz-card">
         <div className="quiz-prompt-big"><RichText text={z.prompt} /></div>
@@ -113,9 +129,22 @@ export default function QuizPage() {
           </div>
         )}
 
-        {answered && (
+        {answered && practice && (
+          <div className="quiz-after">
+            <span className="grow" />
+            <button className="btn btn-primary" onClick={() => practice.onNext(shown.isCorrect)} autoFocus>
+              {practice.index + 1 < practice.total ? <>Дараагийн асуулт<ArrowRight size={16} /></> : 'Дүнгээ харах'}
+            </button>
+          </div>
+        )}
+
+        {answered && !practice && (
           <div className="quiz-after">
             <button className="btn btn-secondary btn-sm" onClick={again}><RotateCcw size={14} />Дахин бодох</button>
+            {/* Давтлагын хэмнэлийг тасалдуулахгүй: дараагийн алхмыг шууд санал болгоно (Фоггийн түлхэц) */}
+            <Link className="btn btn-primary btn-sm" to={`/quizzes/practice?subject=${z.subject.id}${z.topic ? `&topic=${z.topic.id}` : ''}`}>
+              <Layers size={14} />{z.topic ? 'Энэ сэдвээр давтах' : 'Энэ хичээлээр давтах'}
+            </Link>
             {!shown?.isCorrect && (
               <Link className="btn btn-secondary btn-sm" to={`/questions/new?subject=${z.subject.id}${z.topic ? `&topic=${z.topic.id}` : ''}`}>
                 <MessageSquarePlus size={14} />Энэ сэдвээр асуулт асуух
@@ -142,6 +171,6 @@ export default function QuizPage() {
         </div>
       </section>
       {z.isMine && <p className="muted small">Энэ таны зохиосон сорил тул зөв хариулт харагдаж байна. Өөрийн сорилыг бөглөх боломжгүй.</p>}
-    </div>
+    </>
   );
 }

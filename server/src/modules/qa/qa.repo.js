@@ -50,7 +50,8 @@ export async function getAnswers(questionId, viewerId, { includeHidden }) {
                 AND NOT q2.is_hidden AND NOT a2.is_hidden) AS author_accepted_in_subject,
             (SELECT COUNT(*)::int FROM answer_verifications av WHERE av.answer_id = a.id) AS verify_count,
             EXISTS (SELECT 1 FROM answer_verifications av WHERE av.answer_id = a.id AND av.user_id = $2) AS verified_by_me,
-            EXISTS (SELECT 1 FROM user_subjects us WHERE us.user_id = $2 AND us.subject_id = q.subject_id) AS viewer_is_helper
+            EXISTS (SELECT 1 FROM user_subjects us WHERE us.user_id = $2 AND us.subject_id = q.subject_id) AS viewer_is_helper,
+            (SELECT COUNT(*)::int FROM quiz_questions qq WHERE qq.source_answer_id = a.id AND NOT qq.is_hidden) AS quiz_count
        FROM answers a
        JOIN users u ON u.id = a.author_id
        JOIN questions q ON q.id = a.question_id

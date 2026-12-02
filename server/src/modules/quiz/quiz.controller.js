@@ -33,6 +33,15 @@ export async function create(req, res) {
   res.status(201).json({ id });
 }
 
+// GET /api/quizzes/practice?subject=&topic=&mode=all|review — давтлагын багцын сорилын id-ууд
+export async function practice(req, res) {
+  res.json(await service.practice(req.user, {
+    subjectId: optionalId(req.query.subject, 'Хичээл'),
+    topicId: optionalId(req.query.topic, 'Сэдэв'),
+    review: requireEnum(req.query.mode ?? 'all', 'mode', ['all', 'review']) === 'review',
+  }));
+}
+
 // GET /api/quizzes?subject=&topic=&sort=new|helpful&page=
 export async function list(req, res) {
   const { page, limit, offset } = pageParams(req.query);

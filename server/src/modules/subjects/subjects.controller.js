@@ -114,6 +114,11 @@ export async function renameDepartment(req, res) {
   res.json({ department: await service.renameDepartment(requireId(req.params.id), deptName(req.body?.name)) });
 }
 
+// GET /api/subjects/mine — асуулт асуухад эхэнд гаргах хичээлүүдийн id
+export async function mine(req, res) {
+  res.json({ subjectIds: await service.mySubjectIds(req.user.id) });
+}
+
 // GET /api/subjects/:id/topics
 export async function listTopics(req, res) {
   res.json({ topics: await service.listTopics(requireId(req.params.id)) });

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Check, Hourglass, MessageSquareText, ThumbsUp } from 'lucide-react';
 import { Avatar } from './ui.jsx';
+import { useAuth } from '../lib/auth.jsx';
 import { plainText } from './RichText.jsx';
 import { timeAgo } from '../lib/format.js';
 
@@ -9,6 +10,7 @@ import { timeAgo } from '../lib/format.js';
 // тусалсан хариулттай бол ногоон дүүргэлттэй, хариулттай бол ногоон хүрээтэй, хариултгүй бол саарал.
 // Хариултгүй асуултад "Хариулт хүлээж байна" шошго гарч, туслах боломжтой асуултыг ялгана.
 export default function QuestionCard({ q, showSubject = true }) {
+  const { user } = useAuth();
   const state = q.hasAccepted ? 'accepted' : q.answerCount ? 'answered' : 'none';
   const stateLabel = { accepted: 'тусалсан хариулттай', answered: 'хариулттай', none: 'хариултгүй' }[state];
   return (
@@ -44,7 +46,7 @@ export default function QuestionCard({ q, showSubject = true }) {
                 <span className="author-name">{q.author.name}</span>
                 {q.author.reputation != null && <span className="rep" title="Оноо">{q.author.reputation}</span>}
               </Link>
-            ) : <span className="anon">Нэрээ нуусан оюутан</span>}
+            ) : <span className="anon">{user ? 'Нэрээ нуусан оюутан' : 'МУИС-ийн оюутан'}</span>}
             <time dateTime={q.createdAt}>{timeAgo(q.createdAt)}</time>
           </span>
         </div>

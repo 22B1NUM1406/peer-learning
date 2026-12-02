@@ -1103,6 +1103,67 @@ p.error { display: block; }
   .hint-panel-head .btn { margin-left: 40px; }
   .page-actions select { max-width: 100%; }
 }
-/* Сорилын товч зөвхөн утасны дээд мөрөнд (хажуугийн цэс нуугдах үед) */
-.top-quiz { display: none; }
-@media (max-width: 720px) { .top-quiz { display: inline-grid; color: var(--text-2); } .top-quiz.active { color: var(--brand); } }
+
+
+/* =========================================================================
+   UX засварууд: тайлбар, сорил санал болгох, давтлагын багц, зочин
+   ========================================================================= */
+.tag-mine { margin-left: 8px; background: var(--brand-50); color: var(--brand-700); }
+
+/* "i" тайлбар */
+.infotip { position: relative; display: inline-flex; align-items: center; }
+.infotip-btn { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: none; background: transparent; color: var(--muted); cursor: pointer; }
+.infotip-btn:hover, .infotip-btn[aria-expanded="true"] { background: var(--sunken); color: var(--brand); }
+.infotip-body { position: absolute; z-index: 20; top: calc(100% + 6px); left: -8px; width: min(320px, 80vw); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); box-shadow: 0 8px 24px rgba(21, 29, 39, .12); color: var(--text-2); font-size: var(--fs-sm); font-weight: 450; line-height: 1.5; }
+.answer-labels .infotip { margin-left: auto; }
+
+/* Баталгаажсан өөрийн хариултаас сорил зохиохыг санал болгох */
+.quiz-suggest { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--brand-100); background: var(--brand-50); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); }
+.quiz-suggest > svg { color: var(--brand); flex: none; }
+
+/* Сэжүүрийн самбар дахь оролдлого */
+.hint-attempt { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.hint-attempt .hint-need { margin: 0; font-weight: 550; }
+.hint-attempt textarea { width: 100%; }
+
+/* Давтлагын багц */
+.practice-cta { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 12px 16px; background: var(--brand-50); border: 1px solid var(--brand-100); border-radius: var(--r); font-size: var(--fs-sm); color: var(--text-2); }
+.practice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.practice-dots { display: inline-flex; gap: 6px; }
+.practice-dots span { width: 28px; height: 6px; border-radius: 3px; background: var(--line); }
+.practice-dots span.done { background: var(--brand-300); }
+.practice-dots span.now { background: var(--brand); }
+.practice-done { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
+.practice-score { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+.practice-score strong { font-size: 2.5rem; font-weight: 750; line-height: 1.1; }
+.practice-score span { color: var(--muted); }
+.practice-score.full strong { color: var(--ok); }
+.practice-review { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.practice-review li { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.practice-review .ok { color: var(--ok); }
+.practice-review .bad { color: var(--red-500); }
+.panel-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* Зочин */
+.guest-card { display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-sm); color: var(--text-2); }
+.guest-card p { margin: 0; }
+.btn.full { width: 100%; justify-content: center; }
+.guest-cta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.guest-cta h2 { font-size: var(--fs-base); font-weight: 650; }
+.guest-note { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--muted); }
+.onboarding .link-btn { margin-left: 8px; }
+
+/* Утасны дээд мөрийн мессеж (доод цэсэнд сорил орсон) */
+.top-msg { display: none; position: relative; }
+.top-msg .dot { position: absolute; top: 6px; right: 6px; }
+@media (max-width: 720px) {
+  .top-msg { display: inline-grid; color: var(--text-2); }
+  .top-msg.active { color: var(--brand); }
+  .practice-cta { flex-direction: column; align-items: stretch; }
+  .quiz-suggest { flex-wrap: wrap; }
+  .guest-cta .btn { flex: 1; justify-content: center; }
+}
+/* Хариултын хүрээ тайлбарын цонхыг таслахгүй */
+.answer { overflow: visible; }
+.answer > .answer-labels:first-child { border-radius: var(--r) var(--r) 0 0; }
+.answer-labels .infotip-body, .actions .infotip-body { left: auto; right: -8px; }

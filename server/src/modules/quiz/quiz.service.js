@@ -137,6 +137,12 @@ export async function deleteQuiz(user, quizId) {
   await repo.deleteQuiz(quizId);
 }
 
+// Давтлагын багц: нэг сэдэв эсвэл хичээлээр хэдэн асуултыг дараалан бодуулна
+export const PRACTICE_SIZE = 5;
+export async function practice(user, { subjectId, topicId, review }) {
+  return { quizIds: await repo.practiceIds({ userId: user.id, subjectId, topicId, review, size: PRACTICE_SIZE }) };
+}
+
 // ------------------------------------------------------------------- Ахиц
 
 const pct = (part, whole) => (whole ? Math.round((100 * part) / whole) : null);

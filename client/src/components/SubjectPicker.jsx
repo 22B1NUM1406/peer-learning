@@ -7,7 +7,8 @@ import { ErrorText, SchoolOptions } from './ui.jsx';
 // FR-26: асуулт асуухад хичээл сонгох. Гурван шаттай цэсний оронд нэг хайлттай талбар:
 // нэр эсвэл кодоор хайна, хүсвэл бүрэлдэхүүн сургуулиар шүүнэ (заавал биш).
 // FR-27: жагсаалтад байхгүй бол оюутан өөрөө нэмнэ; нэмэхийн өмнө ижил төстэй хичээлийг санал болгоно.
-export default function SubjectPicker({ subjects, schools, value, onChange, onCreated, required, loading }) {
+// pinnedIds: оюутны өөрийн хичээлүүд (туслах, сүүлд асуусан, хариулсан). Хайлтгүй үед эхэнд гарна (Хикийн хууль).
+export default function SubjectPicker({ subjects, schools, value, onChange, onCreated, required, loading, pinnedIds = [] }) {
   const [text, setText] = useState('');
   const [schoolId, setSchoolId] = useState('');
   const [adding, setAdding] = useState(false);
@@ -15,9 +16,11 @@ export default function SubjectPicker({ subjects, schools, value, onChange, onCr
 
   const matches = useMemo(() => {
     const t = text.trim().toLowerCase();
+    const rank = (s) => { const i = pinnedIds.indexOf(s.id); return i === -1 ? Infinity : i; };
     return subjects.filter((s) => (!schoolId || String(s.schoolId) === schoolId)
-      && (!t || s.name.toLowerCase().includes(t) || (s.code ?? '').toLowerCase().includes(t)));
-  }, [subjects, text, schoolId]);
+      && (!t || s.name.toLowerCase().includes(t) || (s.code ?? '').toLowerCase().includes(t)))
+      .sort((a, b) => rank(a) - rank(b));
+  }, [subjects, text, schoolId, pinnedIds]);
 
   if (selected) {
     return (
@@ -67,6 +70,7 @@ export default function SubjectPicker({ subjects, schools, value, onChange, onCr
             <button type="button" role="option" aria-selected="false" onClick={() => onChange(String(s.id))}>
               <span className="grow">
                 <span className="strong">{subjectLabel(s)}</span>
+                {pinnedIds.includes(s.id) && <span className="tag tag-mine">таны хичээл</span>}
                 <span className="muted small block">{[s.schoolShortName, s.departmentName].filter(Boolean).join(' · ')}</span>
               </span>
               <Check size={16} className="picker-check" />

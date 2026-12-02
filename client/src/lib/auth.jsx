@@ -46,3 +46,9 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext);
+
+// Нэвтрээд одоогийн хуудас руу буцаж ирэх холбоос (хойшлуулсан бүртгэл)
+export function loginPath(location, mode) {
+  const next = `${location.pathname}${location.search}`;
+  return `/login?next=${encodeURIComponent(next)}${mode === 'register' ? '&mode=register' : ''}`;
+}

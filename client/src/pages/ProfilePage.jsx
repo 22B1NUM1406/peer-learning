@@ -5,7 +5,7 @@ import { subjectLabel, useApi, useSchools, useSubjects } from '../lib/hooks.js';
 import { useAuth } from '../lib/auth.jsx';
 import { timeAgo } from '../lib/format.js';
 import { Avatar, Empty, ErrorText, Loading, Tabs, SchoolOptions } from '../components/ui.jsx';
-import { Award, Bookmark, Lock, MessageCircle, MessageSquareText, MessagesSquare, Pencil, Plus, X } from 'lucide-react';
+import { Award, Bookmark, Lock, MessageCircle, MessageSquareText, MessagesSquare, Pencil, Plus, TrendingUp, X } from 'lucide-react';
 import { useFeedback } from '../lib/feedback.jsx';
 import { notifyProfileChanged } from '../components/Layout.jsx';
 import { NewSubject } from '../components/SubjectPicker.jsx';
@@ -44,6 +44,7 @@ export default function ProfilePage() {
         </div>
         <LevelBar level={u.level} reputation={u.reputation} />
         <div className="profile-actions">
+          {u.isMe && <Link to="/progress" className="btn btn-secondary"><TrendingUp size={15} />Миний ахиц</Link>}
           {u.isMe
             ? <button className="btn btn-secondary" onClick={() => setEditing(!editing)}>{editing ? <><X size={15} />Хаах</> : <><Pencil size={15} />Профайл засах</>}</button>
             : <Link to={`/messages/${u.id}`} className="btn btn-primary"><MessageCircle size={15} />Мессеж бичих</Link>}

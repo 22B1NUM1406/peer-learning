@@ -94,8 +94,10 @@ test('өөр сайтаас ирсэн POST хүсэлтийг хүлээж ав
   assert.equal(res.status, 403);
 });
 
-test('нэвтрээгүй хүсэлт 401, байхгүй API зам JSON 404 буцаана', async () => {
-  assert.equal((await api().get('/api/questions')).status, 401);
+test('нэвтрээгүй хүсэлт өөрчлөх, хувийн замд 401, байхгүй API зам JSON 404 буцаана', async () => {
+  // Асуулт унших нь нээлттэй (guest.test.js), харин асуух, мэдэгдэл нэвтрэлт шаардана
+  assert.equal((await api().post('/api/questions').send({})).status, 401);
+  assert.equal((await api().get('/api/notifications')).status, 401);
   await createUser({ email: 'bat@example.com' });
   const cookie = await loginCookie('bat@example.com');
   const res = await api().get('/api/nope').set('Cookie', cookie);

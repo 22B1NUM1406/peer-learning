@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ListChecks, Lock, MessageSquarePlus, RotateCcw, TrendingUp } from 'lucide-react';
+import { Layers, ListChecks, Lock, MessageSquarePlus, RotateCcw, TrendingUp } from 'lucide-react';
 import { useApi } from '../lib/hooks.js';
 import { plainText } from '../components/RichText.jsx';
 import { Empty, ErrorText, Loading, PageHeader } from '../components/ui.jsx';
@@ -38,13 +38,17 @@ export default function ProgressPage() {
                   <span className="progress-bar" aria-hidden="true"><span style={{ width: `${s.correctRate}%` }} /></span>
                   <span className="progress-num">{s.correctRate}%</span>
                   <span className="muted small">{s.attempted} сорил</span>
+                  <Link to={`/quizzes/practice?subject=${s.id}`} className="btn btn-ghost btn-sm" title={`${s.name}: 5 асуултаар давтах`}><Layers size={14} /></Link>
                 </li>
               ))}
             </ul>
           </section>
 
           <section className="panel">
-            <h2 className="panel-title">Дахин давтах <span className="muted small">сүүлд буруу хариулсан</span></h2>
+            <div className="panel-title-row">
+              <h2 className="panel-title">Дахин давтах <span className="muted small">сүүлд буруу хариулсан</span></h2>
+              {p.toReview.length > 0 && <Link to="/quizzes/practice?mode=review" className="btn btn-primary btn-sm"><RotateCcw size={14} />Алдсанаа дараалан давтах</Link>}
+            </div>
             {p.toReview.length === 0 ? (
               <p className="muted small">Давтах асуулт алга. Сүүлд бөглөсөн бүх сорилд зөв хариулсан байна.</p>
             ) : (

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
-import { useDebounced, useSchools, useSubjectsState } from '../lib/hooks.js';
+import { useApi, useDebounced, useSchools, useSubjectsState } from '../lib/hooks.js';
 import SubjectPicker from '../components/SubjectPicker.jsx';
 import SuggestedHelpers from '../components/SuggestedHelpers.jsx';
 import TopicPicker from '../components/TopicPicker.jsx';
@@ -23,6 +23,7 @@ export default function AskPage() {
   const [added, setAdded] = useState([]);   // энэ хуудсанд оюутны шинээр нэмсэн хичээл (FR-27)
   const subjects = [...loadedSubjects, ...added.filter((a) => !loadedSubjects.some((s) => s.id === a.id))];
   const schools = useSchools();
+  const mine = useApi('/subjects/mine').data?.subjectIds ?? [];
 
   const [form, setForm] = useState({
     title: '', body: '', attempt: '', isAnonymous: false,
@@ -74,8 +75,10 @@ export default function AskPage() {
           method: 'POST',
           body: { ...form, subjectId: Number(form.subjectId), topicId: form.topicId || null, attempt: form.attempt || null },
         });
-        toast('Асуулт нийтлэгдлээ');
-        navigate(`/questions/${d.id}`);
+        toast(d.notified > 0
+          ? `Асуулт нийтлэгдлээ. Энэ хичээлийн ${d.notified} туслагчид мэдэгдэл очлоо`
+          : 'Асуулт нийтлэгдлээ. Энэ хичээлд туслагч алга: холбоосыг ангийнхандаа хуваалцаарай');
+        navigate(`/questions/${d.id}`, { state: { notified: d.notified } });
       }
     } catch (err) {
       setError(err);
@@ -115,7 +118,7 @@ export default function AskPage() {
         <div className="field">
           <span className="field-label">Хичээл</span>
           <SubjectPicker
-            subjects={subjects} schools={schools} value={form.subjectId} required loading={!subjectsLoaded}
+            subjects={subjects} schools={schools} value={form.subjectId} required loading={!subjectsLoaded} pinnedIds={mine}
             onChange={(subjectId) => setForm((f) => ({ ...f, subjectId, topicId: subjectId === f.subjectId ? f.topicId : '' }))}
             onCreated={(s) => setAdded((list) => [...list, s])}
           />
