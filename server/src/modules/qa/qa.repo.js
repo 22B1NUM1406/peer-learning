@@ -2,11 +2,11 @@ import { query } from '../../db.js';
 
 // ------------------------------------------------------------------ Асуулт
 
-export async function createQuestion({ authorId, subjectId, title, body, isAnonymous }) {
+export async function createQuestion({ authorId, subjectId, title, body, isAnonymous, topicId, attempt }) {
   const { rows } = await query(
-    `INSERT INTO questions (author_id, subject_id, title, body, is_anonymous)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [authorId, subjectId, title, body, isAnonymous],
+    `INSERT INTO questions (author_id, subject_id, title, body, is_anonymous, topic_id, attempt)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [authorId, subjectId, title, body, isAnonymous, topicId ?? null, attempt ?? null],
   );
   return rows[0].id;
 }
@@ -24,12 +24,13 @@ export async function findQuestion(id, db = { query }) {
 
 export async function getQuestion(id) {
   const { rows } = await query(
-    `SELECT q.id, q.title, q.body, q.is_anonymous, q.is_hidden, q.accepted_answer_id, q.created_at,
+    `SELECT q.id, q.title, q.body, q.attempt, q.is_anonymous, q.is_hidden, q.accepted_answer_id, q.created_at,
             q.author_id, u.name AS author_name, u.reputation AS author_reputation,
-            s.id AS subject_id, s.name AS subject_name
+            s.id AS subject_id, s.name AS subject_name, t.id AS topic_id, t.name AS topic_name
        FROM questions q
        JOIN users u ON u.id = q.author_id
        JOIN subjects s ON s.id = q.subject_id
+       LEFT JOIN topics t ON t.id = q.topic_id
       WHERE q.id = $1`,
     [id],
   );
@@ -46,7 +47,10 @@ export async function getAnswers(questionId, viewerId, { includeHidden }) {
             q.accepted_answer_id = a.id AS is_accepted,
             (SELECT COUNT(*)::int FROM questions q2 JOIN answers a2 ON a2.id = q2.accepted_answer_id
               WHERE a2.author_id = a.author_id AND q2.subject_id = q.subject_id
-                AND NOT q2.is_hidden AND NOT a2.is_hidden) AS author_accepted_in_subject
+                AND NOT q2.is_hidden AND NOT a2.is_hidden) AS author_accepted_in_subject,
+            (SELECT COUNT(*)::int FROM answer_verifications av WHERE av.answer_id = a.id) AS verify_count,
+            EXISTS (SELECT 1 FROM answer_verifications av WHERE av.answer_id = a.id AND av.user_id = $2) AS verified_by_me,
+            EXISTS (SELECT 1 FROM user_subjects us WHERE us.user_id = $2 AND us.subject_id = q.subject_id) AS viewer_is_helper
        FROM answers a
        JOIN users u ON u.id = a.author_id
        JOIN questions q ON q.id = a.question_id
@@ -72,11 +76,16 @@ export async function getComments(questionId) {
   return rows;
 }
 
-export async function updateQuestion(id, { title, body, subjectId }) {
+// topicId, attempt: undefined бол өөрчлөхгүй, null бол арилгана
+export async function updateQuestion(id, { title, body, subjectId, topicId, attempt }) {
   await query(
     `UPDATE questions SET title = COALESCE($2, title), body = COALESCE($3, body),
-            subject_id = COALESCE($4, subject_id) WHERE id = $1`,
-    [id, title ?? null, body ?? null, subjectId ?? null],
+            subject_id = COALESCE($4, subject_id),
+            topic_id = CASE WHEN $5 THEN $6::int ELSE topic_id END,
+            attempt = CASE WHEN $7 THEN $8 ELSE attempt END
+      WHERE id = $1`,
+    [id, title ?? null, body ?? null, subjectId ?? null,
+      topicId !== undefined, topicId ?? null, attempt !== undefined, attempt ?? null],
   );
 }
 
@@ -165,4 +174,31 @@ export async function relatedQuestions(id, limit = 5) {
     [id, limit],
   );
   return rows;
+}
+
+// ------------------------------------------- Хиймэл оюун ухааны сэжүүр
+
+export async function listHints(questionId) {
+  const { rows } = await query(
+    'SELECT id, body, created_at AS "createdAt" FROM ai_hints WHERE question_id = $1 ORDER BY created_at, id',
+    [questionId],
+  );
+  return rows;
+}
+
+export async function countHintsByUserToday(userId) {
+  const { rows } = await query(
+    "SELECT COUNT(*)::int AS n FROM ai_hints WHERE requested_by = $1 AND created_at > now() - interval '1 day'",
+    [userId],
+  );
+  return rows[0].n;
+}
+
+export async function createHint({ questionId, userId, body, model }) {
+  const { rows } = await query(
+    `INSERT INTO ai_hints (question_id, requested_by, body, model) VALUES ($1, $2, $3, $4)
+     RETURNING id, body, created_at AS "createdAt"`,
+    [questionId, userId, body, model],
+  );
+  return rows[0];
 }

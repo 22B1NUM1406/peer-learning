@@ -2,6 +2,7 @@ import { withTransaction } from '../../db.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { findAnswer } from '../qa/qa.repo.js';
 import { notify, notifyOnce } from '../messages/messages.service.js';
+import { VERIFY_THRESHOLD } from '../../lib/learning.js';
 import * as repo from './rating.repo.js';
 
 // Оноо (FR-24). Нэг "тустай" үнэлгээ 2 оноо, "тусалсан" тэмдэглэгээ 10 оноо.
@@ -81,4 +82,39 @@ export async function revokeAnswerPoints(db, answer) {
   let delta = -votes * POINTS.vote;
   if (answer.is_accepted && answer.author_id !== answer.question_author_id) delta -= POINTS.accepted;
   await repo.addReputation(db, answer.author_id, delta);
+}
+
+// ------------------------------------------------ Туслагчдын баталгаажуулалт
+// "Тусалсан" нь асуусан оюутанд тусалсныг, "Баталгаажсан" нь зөв болохыг илэрхийлнэ. Зөв эсэхийг
+// тухайн хичээлийг туслах хичээлээр сонгосон оюутнууд үнэлнэ. VERIFY_THRESHOLD-оос доошгүй үнэлгээтэй
+// хариулт баталгаажна. Зөвхөн баталгаажсан хариултаас сорил зохионо.
+
+export async function verify(user, answerId) {
+  return withTransaction(async (db) => {
+    const a = await findAnswer(answerId, db);
+    if (!a || a.is_hidden || a.question_hidden) throw notFound('Хариулт олдсонгүй');
+    if (a.author_id === user.id) throw forbidden('Өөрийн хариултыг баталгаажуулах боломжгүй');
+    if (a.question_author_id === user.id) {
+      throw forbidden('Асуусан оюутан “Тусалсан” гэж тэмдэглэнэ. Зөв эсэхийг тухайн хичээлийн туслагчид баталгаажуулна');
+    }
+    const { rows } = await db.query('SELECT subject_id FROM questions WHERE id = $1', [a.question_id]);
+    if (!(await repo.isSubjectHelper(db, user.id, rows[0].subject_id))) {
+      throw forbidden('Энэ хичээлийг туслах хичээлээр сонгосон оюутан баталгаажуулна');
+    }
+    if (!(await repo.insertVerification(db, user.id, answerId))) throw conflict('Та энэ хариултыг аль хэдийн баталгаажуулсан');
+    const count = await repo.countVerifications(db, answerId);
+    // Босгод яг хүрэх үед нэг удаа хариулагчид мэдэгдэнэ
+    if (count === VERIFY_THRESHOLD) await notify({ userId: a.author_id, type: 'verified', questionId: a.question_id }, db);
+    return { verifyCount: count, isVerified: count >= VERIFY_THRESHOLD, verifiedByMe: true };
+  });
+}
+
+export async function unverify(user, answerId) {
+  return withTransaction(async (db) => {
+    const a = await findAnswer(answerId, db);
+    if (!a) throw notFound('Хариулт олдсонгүй');
+    if (!(await repo.deleteVerification(db, user.id, answerId))) throw notFound('Баталгаажуулалт олдсонгүй');
+    const count = await repo.countVerifications(db, answerId);
+    return { verifyCount: count, isVerified: count >= VERIFY_THRESHOLD, verifiedByMe: false };
+  });
 }

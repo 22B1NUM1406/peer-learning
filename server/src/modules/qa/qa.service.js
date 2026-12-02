@@ -1,9 +1,12 @@
 import { withTransaction } from '../../db.js';
-import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound, tooMany } from '../../lib/errors.js';
 import { authorFor } from '../../lib/authors.js';
 import { findSubjectById } from '../subjects/subjects.repo.js';
+import { requireTopicOfSubject } from '../subjects/subjects.service.js';
 import { notify, notifyFollowers, notifySubjectHelpers, markReadForQuestion } from '../messages/messages.service.js';
 import { revokeAnswerPoints } from '../rating/rating.service.js';
+import { generateHint } from '../../lib/ai.js';
+import { VERIFY_THRESHOLD } from '../../lib/learning.js';
 import * as repo from './qa.repo.js';
 
 // Q&A модуль: асуулт, хариулт, сэтгэгдэл, нэр нууцлах (FR-05–FR-10, FR-14, FR-20)
@@ -26,6 +29,7 @@ async function requireVisibleQuestion(id, viewer) {
 
 export async function createQuestion(user, data) {
   await requireActiveSubject(data.subjectId);
+  await requireTopicOfSubject(data.topicId, data.subjectId);
   const id = await repo.createQuestion({ authorId: user.id, ...data });
   // FR-28, FR-35: тухайн хичээлд туслах боломжтой оюутнуудад мэдэгдэнэ
   await notifySubjectHelpers({ subjectId: data.subjectId, questionId: id, exceptUserId: user.id });
@@ -37,12 +41,14 @@ export async function getQuestion(id, viewer) {
   const q = await repo.getQuestion(id);
   if (!q || (q.is_hidden && !isAdmin(viewer))) throw notFound('Асуулт олдсонгүй');
 
-  const [answers, comments, , bookmarked] = await Promise.all([
+  const [answers, comments, , bookmarked, hints] = await Promise.all([
     repo.getAnswers(id, viewer.id, { includeHidden: isAdmin(viewer) }),
     repo.getComments(id),
     markReadForQuestion(viewer.id, id),
     repo.isBookmarked(viewer.id, id),
+    repo.listHints(id),
   ]);
+  const isMine = q.author_id === viewer.id;
 
   const toComment = (c) => ({
     id: c.id, body: c.body, createdAt: c.created_at,
@@ -56,10 +62,16 @@ export async function getQuestion(id, viewer) {
     body: q.body,
     createdAt: q.created_at,
     subject: { id: q.subject_id, name: q.subject_name },
+    topic: q.topic_id ? { id: q.topic_id, name: q.topic_name } : null,
+    attempt: q.attempt,
     isAnonymous: q.is_anonymous,
     isHidden: q.is_hidden,
     author: authorFor(q, viewer, { anonymous: q.is_anonymous }),
-    isMine: q.author_id === viewer.id,
+    isMine,
+    // Хиймэл оюун ухааны сэжүүр: хэн авсныг харуулахгүй (нэрээ нуусан асуултыг задлахгүйн тулд)
+    hints,
+    hintsLeft: Math.max(0, MAX_HINTS_PER_QUESTION - hints.length),
+    canRequestHint: isMine && !!q.attempt && hints.length < MAX_HINTS_PER_QUESTION,
     acceptedAnswerId: q.accepted_answer_id,
     bookmarkedByMe: bookmarked,
     // FR-06: хариулттай асуултыг мэдлэгийн санд үлдээхийн тулд устгахыг хориглоно
@@ -77,6 +89,11 @@ export async function getQuestion(id, viewer) {
       votedByMe: a.voted_by_me,
       // FR-32: хариулагчийн тухайн хичээлд "тусалсан" хариултын тоо (туршлага)
       authorAcceptedInSubject: a.author_accepted_in_subject,
+      verifyCount: a.verify_count,
+      isVerified: a.verify_count >= VERIFY_THRESHOLD,
+      verifiedByMe: a.verified_by_me,
+      // Тухайн хичээлийн туслагч л баталгаажуулна; өөрийн хариулт, өөрийн асуултын хариултыг биш
+      canVerify: a.viewer_is_helper && a.author_id !== viewer.id && !isMine && !a.is_hidden,
       comments: comments.filter((c) => c.answer_id === a.id).map(toComment),
     })),
   };
@@ -86,6 +103,10 @@ export async function updateQuestion(user, id, changes) {
   const q = await requireVisibleQuestion(id, user);
   if (q.author_id !== user.id) throw forbidden();
   if (changes.subjectId) await requireActiveSubject(changes.subjectId);
+  const subjectId = changes.subjectId ?? q.subject_id;
+  // Хичээл солигдвол хуучин сэдэв шинэ хичээлд хамаарахгүй тул арилгана
+  if (changes.topicId === undefined && changes.subjectId && changes.subjectId !== q.subject_id) changes.topicId = null;
+  if (changes.topicId) await requireTopicOfSubject(changes.topicId, subjectId);
   await repo.updateQuestion(id, changes);
 }
 
@@ -94,6 +115,35 @@ export async function deleteQuestion(user, id) {
   if (q.author_id !== user.id) throw forbidden();
   if (q.answer_count > 0) throw conflict('Хариулттай асуултыг устгах боломжгүй: мэдлэгийн санд хадгалагдана');
   await repo.deleteQuestion(id);
+}
+
+// ------------------------------------------- Хиймэл оюун ухааны сэжүүр
+
+export const MAX_HINTS_PER_QUESTION = 3;
+export const HINTS_PER_DAY = 15;
+
+// Оюутан эхлээд өөрөө оролдож, түүнийгээ бичсэний дараа л сэжүүр авна. Сэжүүр бэлэн хариулт биш.
+export async function requestHint(user, questionId) {
+  const q = await requireVisibleQuestion(questionId, user);
+  if (q.author_id !== user.id) throw forbidden('Сэжүүрийг асуулт тавьсан оюутан авна');
+  const full = await repo.getQuestion(questionId);
+  if (!full.attempt) throw badRequest('Эхлээд “Юуг оролдсон бэ” хэсэгт өөрийн оролдлогоо бичнэ үү');
+  const previous = await repo.listHints(questionId);
+  if (previous.length >= MAX_HINTS_PER_QUESTION) throw conflict(`Нэг асуултад ${MAX_HINTS_PER_QUESTION} хүртэл сэжүүр авна`);
+  if ((await repo.countHintsByUserToday(user.id)) >= HINTS_PER_DAY) throw tooMany(`Нэг өдөрт ${HINTS_PER_DAY} хүртэл сэжүүр авна`);
+
+  const { text, model } = await generateHint({
+    subject: full.subject_name,
+    topic: full.topic_name,
+    title: full.title,
+    body: full.body,
+    attempt: full.attempt,
+    previousHints: previous.map((h) => h.body),
+    hintNumber: previous.length + 1,
+    maxHints: MAX_HINTS_PER_QUESTION,
+  });
+  const hint = await repo.createHint({ questionId, userId: user.id, body: text.slice(0, 4000), model });
+  return { hint, hintsLeft: MAX_HINTS_PER_QUESTION - previous.length - 1 };
 }
 
 // --------------------------------------------------------------- Хариулт

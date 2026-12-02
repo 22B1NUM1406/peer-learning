@@ -57,3 +57,30 @@ export async function lockQuestion(db, questionId) {
 export async function setAccepted(db, questionId, answerId) {
   await db.query('UPDATE questions SET accepted_answer_id = $2 WHERE id = $1', [questionId, answerId]);
 }
+
+// ------------------------------------------------ Туслагчдын баталгаажуулалт
+
+export async function isSubjectHelper(db, userId, subjectId) {
+  const r = await db.query('SELECT 1 FROM user_subjects WHERE user_id = $1 AND subject_id = $2', [userId, subjectId]);
+  return r.rowCount > 0;
+}
+
+export async function insertVerification(db, userId, answerId) {
+  const r = await db.query(
+    'INSERT INTO answer_verifications (user_id, answer_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+    [userId, answerId],
+  );
+  return r.rowCount > 0;
+}
+
+export async function deleteVerification(db, userId, answerId) {
+  const r = await db.query('DELETE FROM answer_verifications WHERE user_id = $1 AND answer_id = $2', [userId, answerId]);
+  return r.rowCount > 0;
+}
+
+export async function countVerifications(db, answerId) {
+  // Хоёр туслагч зэрэг баталгаажуулахад тоо зөв гарахын тулд хариултын мөрийг түгжинэ
+  await db.query('SELECT id FROM answers WHERE id = $1 FOR UPDATE', [answerId]);
+  const { rows } = await db.query('SELECT COUNT(*)::int AS n FROM answer_verifications WHERE answer_id = $1', [answerId]);
+  return rows[0].n;
+}

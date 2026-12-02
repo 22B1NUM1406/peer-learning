@@ -16,7 +16,8 @@ export const api = () => request(app);
 export async function resetDb() {
   resetLoginLimits();
   await pool.query(`TRUNCATE users, subjects, schools, departments, bookmarks, sessions, questions, answers, votes, comments,
-    resources, reports, messages, notifications, user_subjects RESTART IDENTITY CASCADE`);
+    resources, reports, messages, notifications, user_subjects, topics, ai_hints, answer_verifications,
+    quiz_questions, quiz_options, quiz_attempts, quiz_ratings RESTART IDENTITY CASCADE`);
 }
 
 export async function createUser({ email, password = 'password123', role = 'student', status = 'active', name = 'Тест' }) {

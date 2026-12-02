@@ -4,6 +4,13 @@ import * as service from './qa.service.js';
 
 const TITLE = { min: 5, max: 200 };
 const BODY = { min: 10, max: 10000 };
+const ATTEMPT = { min: 10, max: 5000 };
+
+// topicId: undefined = өөрчлөхгүй, null/'' = арилгах, тоо = онооно
+const topicParam = (v) => (v === undefined ? undefined : v === null || v === '' ? null : requireId(v, 'Сэдэв'));
+// attempt: undefined = өөрчлөхгүй, хоосон = арилгах
+const attemptParam = (v) => (v === undefined ? undefined : v === null || (typeof v === 'string' && v.trim() === '') ? null
+  : requireString(v, 'Оролдлого', ATTEMPT));
 
 export async function createQuestion(req, res) {
   const b = req.body ?? {};
@@ -12,6 +19,8 @@ export async function createQuestion(req, res) {
     body: requireString(b.body, 'Агуулга', BODY),
     subjectId: requireId(b.subjectId, 'Хичээл'),
     isAnonymous: optionalBoolean(b.isAnonymous, 'isAnonymous') ?? false,
+    topicId: topicParam(b.topicId) ?? null,
+    attempt: attemptParam(b.attempt) ?? null,
   });
   res.status(201).json({ id });
 }
@@ -26,6 +35,8 @@ export async function updateQuestion(req, res) {
     title: optionalString(b.title, 'Гарчиг', TITLE),
     body: optionalString(b.body, 'Агуулга', BODY),
     subjectId: optionalId(b.subjectId, 'Хичээл'),
+    topicId: topicParam(b.topicId),
+    attempt: attemptParam(b.attempt),
   };
   if (Object.values(changes).every((v) => v === undefined)) throw badRequest('Өөрчлөх талбар алга');
   await service.updateQuestion(req.user, requireId(req.params.id), changes);
@@ -80,4 +91,9 @@ export async function removeBookmark(req, res) {
 // GET /api/questions/:id/related
 export async function related(req, res) {
   res.json({ questions: await service.related(req.user, requireId(req.params.id)) });
+}
+
+// POST /api/questions/:id/hints — хиймэл оюун ухааны сэжүүр
+export async function requestHint(req, res) {
+  res.status(201).json(await service.requestHint(req.user, requireId(req.params.id)));
 }

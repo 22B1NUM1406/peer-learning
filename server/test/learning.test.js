@@ -1,0 +1,293 @@
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { resetDb, pool, login, as, createSubject, askQuestion, answer } from './helpers.js';
+import { setHintProvider } from '../src/lib/ai.js';
+
+// Суралцахуйн мөчлөг: сэдэв, хиймэл оюун ухааны сэжүүр, туслагчдын баталгаажуулалт,
+// сорил, ахиц, хичээлийн алдаа ихтэй сорил
+
+let asker, helper1, helper2, outsider, subject, other;
+
+before(resetDb);
+beforeEach(async () => {
+  await resetDb();
+  setHintProvider(null);
+  asker = await login('asker@example.com', { name: 'Энхжин' });
+  helper1 = await login('h1@example.com', { name: 'Анужин' });
+  helper2 = await login('h2@example.com', { name: 'Билгүүн' });
+  outsider = await login('out@example.com', { name: 'Номин' });
+  subject = await createSubject('Өгөгдлийн бүтэц');
+  other = await createSubject('Алгоритм');
+  // Анужин, Билгүүн нар энэ хичээлийг туслах хичээлээр сонгосон
+  for (const h of [helper1, helper2]) await as(h).put('/api/users/me/subjects', { subjectIds: [subject] });
+});
+after(() => { setHintProvider(null); return pool.end(); });
+
+const ATTEMPT = 'Давталтаар prev, cur, next ашиглаж бичсэн. Рекурсээр суурь нөхцөлийг ойлгохгүй байна.';
+
+// Баталгаажсан хариулт бэлтгэнэ: асуулт, Анужины хариулт, хоёр туслагчийн баталгаажуулалт
+async function verifiedAnswer(extra = {}) {
+  const q = await askQuestion(asker, subject, extra);
+  const a = await answer(helper1, q, 'Суурь нөхцөл: хоосон эсвэл ганц зангилаатай бол толгойг буцаана. Учир нь эргүүлэх юм алга.');
+  await as(helper2).put(`/api/answers/${a}/verification`);
+  // Хоёр дахь туслагч: helper1 өөрийнхөө хариултыг баталгаажуулж чадахгүй тул гуравдагч туслагч нэмнэ
+  const h3 = await login(`h3-${q}@example.com`, { name: 'Тэмүүлэн' });
+  await as(h3).put('/api/users/me/subjects', { subjectIds: [subject] });
+  await as(h3).put(`/api/answers/${a}/verification`);
+  return { q, a };
+}
+
+const QUIZ = {
+  prompt: 'Хоосон жагсаалтын үед рекурсив эргүүлэх функц юу буцаах вэ?',
+  options: ['null (толгой)', 'Алдаа шиднэ', 'Жагсаалтын урт', 'Сүүлийн зангилаа'],
+  correctIndex: 0,
+  explanation: 'Хоосон жагсаалтад эргүүлэх зүйл алга тул толгойг (null) буцаана. Энэ бол суурь нөхцөл.',
+};
+
+async function createQuiz(user, answerId, extra = {}) {
+  const res = await as(user).post('/api/quizzes', { ...QUIZ, sourceAnswerId: answerId, ...extra });
+  assert.equal(res.status, 201, JSON.stringify(res.body));
+  return res.body.id;
+}
+
+// ------------------------------------------------------------------ Сэдэв
+
+test('сэдэв нэмэхэд ижил нэртэйг (том жижиг үсэг ялгахгүй) дахин үүсгэхгүй', async () => {
+  const a = await as(asker).post(`/api/subjects/${subject}/topics`, { name: 'Холбоост жагсаалт' });
+  assert.equal(a.status, 201);
+  const b = await as(helper1).post(`/api/subjects/${subject}/topics`, { name: 'холбоост  жагсаалт' });
+  assert.equal(b.status, 200);
+  assert.equal(b.body.topic.id, a.body.topic.id);
+  const list = await as(asker).get(`/api/subjects/${subject}/topics`);
+  assert.equal(list.body.topics.length, 1);
+});
+
+test('асуултад сэдэв оноож, сэдвээр шүүнэ; өөр хичээлийн сэдвийг оноохгүй', async () => {
+  const t = (await as(asker).post(`/api/subjects/${subject}/topics`, { name: 'Рекурс' })).body.topic;
+  const tOther = (await as(asker).post(`/api/subjects/${other}/topics`, { name: 'Граф' })).body.topic;
+  const bad = await as(asker).post('/api/questions', {
+    title: 'Рекурсийн суурь нөхцөл', body: 'Суурь нөхцөлийг яаж олох вэ гэдгийг ойлгохгүй байна', subjectId: subject, topicId: tOther.id,
+  });
+  assert.equal(bad.status, 400);
+
+  const q = await askQuestion(asker, subject, { topicId: t.id });
+  await askQuestion(asker, subject);
+  const detail = await as(helper1).get(`/api/questions/${q}`);
+  assert.deepEqual(detail.body.question.topic, { id: t.id, name: 'Рекурс' });
+  const filtered = await as(helper1).get(`/api/questions?subject=${subject}&topic=${t.id}`);
+  assert.deepEqual(filtered.body.questions.map((x) => x.id), [q]);
+
+  // Хичээл солигдвол хуучин сэдэв арилна
+  await as(asker).patch(`/api/questions/${q}`, { subjectId: other });
+  assert.equal((await as(asker).get(`/api/questions/${q}`)).body.question.topic, null);
+});
+
+// ------------------------------------------- Хиймэл оюун ухааны сэжүүр
+
+test('сэжүүр: оролдлогогүй бол 400, бусдад 403, оролдлоготой асуугчид сэжүүр өгнө', async () => {
+  let seen = null;
+  setHintProvider(async ({ system, prompt }) => { seen = { system, prompt }; return { text: 'Жагсаалт хоосон үед юу буцаах вэ?', model: 'stub' }; });
+
+  const noAttempt = await askQuestion(asker, subject);
+  assert.equal((await as(asker).post(`/api/questions/${noAttempt}/hints`)).status, 400);
+
+  const q = await askQuestion(asker, subject, { attempt: ATTEMPT });
+  assert.equal((await as(helper1).post(`/api/questions/${q}/hints`)).status, 403);
+
+  const res = await as(asker).post(`/api/questions/${q}/hints`);
+  assert.equal(res.status, 201);
+  assert.equal(res.body.hint.body, 'Жагсаалт хоосон үед юу буцаах вэ?');
+  assert.equal(res.body.hintsLeft, 2);
+  // Загварт оюутны оролдлогыг дамжуулж, бэлэн хариулт өгөхийг хориглоно
+  assert.match(seen.prompt, /prev, cur, next/);
+  assert.match(seen.system, /бүрэн шийдэл/);
+
+  // Бусад оюутанд сэжүүр харагдах боловч хэн авсан нь харагдахгүй
+  const d = await as(helper1).get(`/api/questions/${q}`);
+  assert.equal(d.body.question.hints.length, 1);
+  assert.deepEqual(Object.keys(d.body.question.hints[0]).sort(), ['body', 'createdAt', 'id']);
+  assert.equal(d.body.question.canRequestHint, false);
+});
+
+test('сэжүүр: нэг асуултад 3 хүртэл, өмнөх сэжүүрийг дараагийнхад дамжуулна', async () => {
+  const prompts = [];
+  setHintProvider(async ({ prompt }) => { prompts.push(prompt); return { text: `Сэжүүр ${prompts.length}`, model: 'stub' }; });
+  const q = await askQuestion(asker, subject, { attempt: ATTEMPT });
+  for (let i = 0; i < 3; i += 1) assert.equal((await as(asker).post(`/api/questions/${q}/hints`)).status, 201);
+  assert.equal((await as(asker).post(`/api/questions/${q}/hints`)).status, 409);
+  assert.match(prompts[2], /Сэжүүр 1: Сэжүүр 1/);
+  assert.match(prompts[2], /3-р сэжүүр|3-аас 3/);
+});
+
+test('сэжүүр: API түлхүүр тохируулаагүй бол 503 буцааж, юу ч хадгалахгүй', async () => {
+  const saved = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try {
+    const q = await askQuestion(asker, subject, { attempt: ATTEMPT });
+    const res = await as(asker).post(`/api/questions/${q}/hints`);
+    assert.equal(res.status, 503);
+    assert.equal((await as(asker).get(`/api/questions/${q}`)).body.question.hints.length, 0);
+  } finally {
+    if (saved) process.env.ANTHROPIC_API_KEY = saved;
+  }
+});
+
+// ------------------------------------------------ Туслагчдын баталгаажуулалт
+
+test('баталгаажуулалт: туслагч биш, асуугч, хариулагч баталгаажуулахгүй', async () => {
+  const q = await askQuestion(asker, subject);
+  const a = await answer(helper1, q);
+  assert.equal((await as(outsider).put(`/api/answers/${a}/verification`)).status, 403);
+  // Асуугч туслагч болсон ч өөрийн асуултын хариултыг баталгаажуулахгүй ("тусалсан"-аас тусдаа)
+  await as(asker).put('/api/users/me/subjects', { subjectIds: [subject] });
+  assert.equal((await as(asker).put(`/api/answers/${a}/verification`)).status, 403);
+  assert.equal((await as(helper1).put(`/api/answers/${a}/verification`)).status, 403);
+});
+
+test('баталгаажуулалт: 2 туслагч зөвшөөрвөл "Баталгаажсан" болж, хариулагчид мэдэгдэнэ', async () => {
+  const q = await askQuestion(asker, subject);
+  const a = await answer(outsider, q);
+  const r1 = await as(helper1).put(`/api/answers/${a}/verification`);
+  assert.equal(r1.status, 200);
+  assert.deepEqual(r1.body, { verifyCount: 1, isVerified: false, verifiedByMe: true });
+  assert.equal((await as(helper1).put(`/api/answers/${a}/verification`)).status, 409);
+
+  const r2 = await as(helper2).put(`/api/answers/${a}/verification`);
+  assert.equal(r2.body.isVerified, true);
+  const n = await as(outsider).get('/api/notifications');
+  assert.equal(n.body.notifications[0].type, 'verified');
+
+  const d = await as(helper1).get(`/api/questions/${q}`);
+  assert.equal(d.body.question.answers[0].isVerified, true);
+  assert.equal(d.body.question.answers[0].verifiedByMe, true);
+  // "Тусалсан" тэмдэглэгээнээс хамааралгүй
+  assert.ok(!d.body.question.answers[0].isAccepted);
+
+  const un = await as(helper2).delete(`/api/answers/${a}/verification`);
+  assert.deepEqual(un.body, { verifyCount: 1, isVerified: false, verifiedByMe: false });
+});
+
+// --------------------------------------------------------------- Сорил
+
+test('сорил: зөвхөн баталгаажсан хариултаас, яг 4 давхардаагүй хувилбартай зохионо', async () => {
+  const q = await askQuestion(asker, subject);
+  const a = await answer(helper1, q);
+  const unverified = await as(asker).post('/api/quizzes', { ...QUIZ, sourceAnswerId: a });
+  assert.equal(unverified.status, 400);
+
+  const { a: va } = await verifiedAnswer();
+  assert.equal((await as(asker).post('/api/quizzes', { ...QUIZ, sourceAnswerId: va, options: ['a', 'b', 'c'] })).status, 400);
+  assert.equal((await as(asker).post('/api/quizzes', { ...QUIZ, sourceAnswerId: va, options: ['a', 'B', 'b', 'c'] })).status, 400);
+  assert.equal((await as(asker).post('/api/quizzes', { ...QUIZ, sourceAnswerId: va, correctIndex: 4 })).status, 400);
+});
+
+test('сорил: хичээл, сэдвийг эх асуултаас өвлөж, хариулагчид мэдэгдэнэ', async () => {
+  const t = (await as(asker).post(`/api/subjects/${subject}/topics`, { name: 'Рекурс' })).body.topic;
+  const { q, a } = await verifiedAnswer({ topicId: t.id });
+  const src = await as(asker).get(`/api/quizzes/source/${a}`);
+  assert.equal(src.body.source.isVerified, true);
+
+  const id = await createQuiz(asker, a);
+  const quiz = (await as(outsider).get(`/api/quizzes/${id}`)).body.quiz;
+  assert.equal(quiz.subject.id, subject);
+  assert.deepEqual(quiz.topic, { id: t.id, name: 'Рекурс' });
+  assert.equal(quiz.source.questionId, q);
+  const n = await as(helper1).get('/api/notifications');
+  assert.ok(n.body.notifications.some((x) => x.type === 'quiz_created'));
+});
+
+test('сорил: оролдохоос өмнө зөв хариулт, тайлбар нуугдана; зохиогч бөглөхгүй', async () => {
+  const { a } = await verifiedAnswer();
+  const id = await createQuiz(asker, a);
+  const before = (await as(outsider).get(`/api/quizzes/${id}`)).body.quiz;
+  assert.equal(before.correctOptionId, null);
+  assert.equal(before.explanation, null);
+  assert.ok(before.options.every((o) => !('is_correct' in o) && !('isCorrect' in o)));
+
+  const wrong = before.options[1].id;
+  const r = await as(outsider).post(`/api/quizzes/${id}/attempts`, { optionId: wrong, durationMs: 4200 });
+  assert.equal(r.status, 201);
+  assert.equal(r.body.isCorrect, false);
+  assert.equal(r.body.firstAttempt, true);
+  assert.equal(r.body.correctOptionId, before.options[0].id);
+
+  const again = await as(outsider).post(`/api/quizzes/${id}/attempts`, { optionId: before.options[0].id });
+  assert.equal(again.body.isCorrect, true);
+  assert.equal(again.body.firstAttempt, false);
+
+  assert.equal((await as(asker).post(`/api/quizzes/${id}/attempts`, { optionId: wrong })).status, 403);
+  // Өөр сорилын хувилбарыг илгээвэл
+  assert.equal((await as(outsider).post(`/api/quizzes/${id}/attempts`, { optionId: 99999 })).status, 400);
+});
+
+test('сорил: бөглөсний дараа л "тустай/тусгүй" үнэлнэ, жагсаалтад миний үр дүн харагдана', async () => {
+  const { a } = await verifiedAnswer();
+  const id = await createQuiz(asker, a);
+  assert.equal((await as(outsider).put(`/api/quizzes/${id}/rating`, { helpful: true })).status, 403);
+  const quiz = (await as(outsider).get(`/api/quizzes/${id}`)).body.quiz;
+  await as(outsider).post(`/api/quizzes/${id}/attempts`, { optionId: quiz.options[2].id });
+  const r = await as(outsider).put(`/api/quizzes/${id}/rating`, { helpful: true });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.helpful, 1);
+  assert.equal((await as(asker).put(`/api/quizzes/${id}/rating`, { helpful: true })).status, 403);
+
+  const list = await as(outsider).get(`/api/quizzes?subject=${subject}`);
+  assert.equal(list.body.quizzes[0].myResult, 'wrong');
+  assert.equal(list.body.quizzes[0].helpfulCount, 1);
+  const mine = await as(helper2).get(`/api/quizzes?subject=${subject}`);
+  assert.equal(mine.body.quizzes[0].myResult, null);
+});
+
+// ------------------------------------------------------------------- Ахиц
+
+test('ахиц: эхний оролдлогоор хувь тооцож, сүүлд буруу хариулсныг давтах жагсаалтад гаргана', async () => {
+  const { a } = await verifiedAnswer();
+  const q1 = await createQuiz(asker, a);
+  const q2 = await createQuiz(asker, a, { prompt: 'Нэг зангилаатай жагсаалтыг эргүүлэхэд юу болох вэ?' });
+  const o1 = (await as(outsider).get(`/api/quizzes/${q1}`)).body.quiz.options;
+  const o2 = (await as(outsider).get(`/api/quizzes/${q2}`)).body.quiz.options;
+  await as(outsider).post(`/api/quizzes/${q1}/attempts`, { optionId: o1[0].id });   // зөв
+  await as(outsider).post(`/api/quizzes/${q2}/attempts`, { optionId: o2[3].id });   // буруу
+
+  const p = (await as(outsider).get('/api/me/progress')).body.progress;
+  assert.equal(p.attempted, 2);
+  assert.equal(p.firstCorrectRate, 50);
+  assert.deepEqual(p.toReview.map((x) => x.id), [q2]);
+  assert.equal(p.bySubject[0].correctRate, 50);
+
+  // Дахин бодож зөв хариулбал давтах жагсаалтаас гарна, эхний хувь өөрчлөгдөхгүй
+  await as(outsider).post(`/api/quizzes/${q2}/attempts`, { optionId: o2[0].id });
+  const p2 = (await as(outsider).get('/api/me/progress')).body.progress;
+  assert.equal(p2.toReview.length, 0);
+  assert.equal(p2.firstCorrectRate, 50);
+
+  // Өөр оюутны ахицыг харах зам байхгүй: зөвхөн /me
+  const asOther = (await as(helper2).get('/api/me/progress')).body.progress;
+  assert.equal(asOther.attempted, 0);
+});
+
+test('хичээлийн алдаа ихтэй сорил: 5-аас доош оролдлоготойг харуулахгүй, нэр задлахгүй', async () => {
+  const t = (await as(asker).post(`/api/subjects/${subject}/topics`, { name: 'Рекурс' })).body.topic;
+  const { a } = await verifiedAnswer({ topicId: t.id });
+  const id = await createQuiz(asker, a);
+  const options = (await as(outsider).get(`/api/quizzes/${id}`)).body.quiz.options;
+
+  const solvers = [];
+  for (let i = 0; i < 5; i += 1) solvers.push(await login(`s${i}@example.com`, { name: `Оюутан ${i}` }));
+  // 4 оролдлого: жагсаалтад орохгүй
+  for (let i = 0; i < 4; i += 1) {
+    await as(solvers[i]).post(`/api/quizzes/${id}/attempts`, { optionId: i < 3 ? options[1].id : options[0].id });
+  }
+  assert.equal((await as(outsider).get(`/api/subjects/${subject}/hard-quizzes`)).body.quizzes.length, 0);
+
+  // 5 дахь оролдлого, мөн нэг оюутны давтан оролдлого (тоонд орохгүй)
+  await as(solvers[4]).post(`/api/quizzes/${id}/attempts`, { optionId: options[0].id });
+  await as(solvers[0]).post(`/api/quizzes/${id}/attempts`, { optionId: options[0].id });
+  const hard = (await as(outsider).get(`/api/subjects/${subject}/hard-quizzes`)).body;
+  assert.equal(hard.minAttempts, 5);
+  assert.equal(hard.quizzes.length, 1);
+  assert.equal(hard.quizzes[0].attempts, 5);
+  assert.equal(hard.quizzes[0].wrongRate, 60);
+  assert.equal(hard.quizzes[0].topicName, 'Рекурс');
+  assert.ok(!JSON.stringify(hard).includes('Оюутан'));
+});

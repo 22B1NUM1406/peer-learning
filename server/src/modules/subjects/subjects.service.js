@@ -125,3 +125,35 @@ export async function createByStudent({ name, code, schoolId, departmentId }, us
     throw uniqueError(err);
   }
 }
+
+// ------------------------------------------------------------------ Сэдэв
+
+export const TOPIC_DAILY_LIMIT = 20;
+
+async function requireActive(subjectId) {
+  const s = await repo.findSubjectById(subjectId);
+  if (!s || !s.isActive) throw notFound('Хичээл олдсонгүй');
+  return s;
+}
+
+export async function listTopics(subjectId) {
+  await requireActive(subjectId);
+  return repo.listTopics(subjectId);
+}
+
+// Оюутан асуухдаа сэдвээ жагсаалтаас олохгүй бол өөрөө нэмнэ. Ижил нэртэй байвал түүнийг буцаана.
+export async function addTopic(user, subjectId, name) {
+  await requireActive(subjectId);
+  if ((await repo.countRecentTopicsByUser(user.id)) >= TOPIC_DAILY_LIMIT) {
+    throw tooMany(`Нэг өдөрт ${TOPIC_DAILY_LIMIT} хүртэл сэдэв нэмнэ`);
+  }
+  return repo.findOrCreateTopic(subjectId, name, user.id);
+}
+
+// Асуулт, сорилд оноох сэдэв тухайн хичээлийнх байх ёстой
+export async function requireTopicOfSubject(topicId, subjectId) {
+  if (topicId == null) return null;
+  const t = await repo.findTopic(topicId);
+  if (!t || t.subjectId !== subjectId) throw badRequest('Сэдэв энэ хичээлд хамаарахгүй байна');
+  return t;
+}

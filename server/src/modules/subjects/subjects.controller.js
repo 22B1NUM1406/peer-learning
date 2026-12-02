@@ -113,3 +113,15 @@ export async function createDepartment(req, res) {
 export async function renameDepartment(req, res) {
   res.json({ department: await service.renameDepartment(requireId(req.params.id), deptName(req.body?.name)) });
 }
+
+// GET /api/subjects/:id/topics
+export async function listTopics(req, res) {
+  res.json({ topics: await service.listTopics(requireId(req.params.id)) });
+}
+
+// POST /api/subjects/:id/topics { name }
+export async function addTopic(req, res) {
+  const topicName = requireString(squash(req.body?.name), 'Сэдвийн нэр', { min: 2, max: 80 });
+  const topic = await service.addTopic(req.user, requireId(req.params.id), topicName);
+  res.status(topic.created ? 201 : 200).json({ topic: { id: topic.id, name: topic.name } });
+}

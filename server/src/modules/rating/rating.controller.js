@@ -17,3 +17,12 @@ export async function accept(req, res) {
   const answerId = req.body.answerId === null ? null : requireId(req.body.answerId, 'answerId');
   res.json(await service.accept(req.user, requireId(req.params.id), answerId));
 }
+
+// PUT /api/answers/:id/verification — туслагч хариултыг зөв гэж баталгаажуулна
+export async function verify(req, res) {
+  res.json(await service.verify(req.user, requireId(req.params.id)));
+}
+
+export async function unverify(req, res) {
+  res.json(await service.unverify(req.user, requireId(req.params.id)));
+}

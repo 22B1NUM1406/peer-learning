@@ -8,6 +8,7 @@ qaRoutes.get('/questions/:id', c.getQuestion);
 qaRoutes.patch('/questions/:id', c.updateQuestion);
 qaRoutes.delete('/questions/:id', c.deleteQuestion);
 qaRoutes.get('/questions/:id/related', c.related);
+qaRoutes.post('/questions/:id/hints', c.requestHint);
 qaRoutes.put('/questions/:id/bookmark', c.addBookmark);
 qaRoutes.delete('/questions/:id/bookmark', c.removeBookmark);
 

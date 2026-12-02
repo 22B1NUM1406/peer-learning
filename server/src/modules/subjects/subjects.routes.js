@@ -8,6 +8,8 @@ subjectRoutes.get('/', requireAuth, c.list);
 subjectRoutes.get('/similar', requireAuth, c.similar);   // '/:id'-ээс өмнө байх ёстой
 subjectRoutes.post('/', requireAuth, c.createByStudent); // FR-27
 subjectRoutes.get('/:id', requireAuth, c.get);
+subjectRoutes.get('/:id/topics', requireAuth, c.listTopics);
+subjectRoutes.post('/:id/topics', requireAuth, c.addTopic);
 
 // /api/schools — бүрэлдэхүүн сургууль, тэнхимүүд (FR-26)
 export const schoolRoutes = Router();

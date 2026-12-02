@@ -143,3 +143,46 @@ export async function countRecentByUser(userId) {
   );
   return rows[0].n;
 }
+
+// ------------------------------------------------------------------ Сэдэв
+// Хичээл доторх сэдэв: асуулт, сорилыг нарийн ангилж, хүндрэлтэй сэдвийг илрүүлэхэд хэрэглэнэ.
+
+export async function listTopics(subjectId) {
+  const { rows } = await query(
+    `SELECT t.id, t.name,
+            (SELECT COUNT(*)::int FROM questions q WHERE q.topic_id = t.id AND NOT q.is_hidden) AS "questionCount"
+       FROM topics t WHERE t.subject_id = $1
+      ORDER BY "questionCount" DESC, t.name`,
+    [subjectId],
+  );
+  return rows;
+}
+
+export async function findTopic(id) {
+  const { rows } = await query('SELECT id, name, subject_id AS "subjectId" FROM topics WHERE id = $1', [id]);
+  return rows[0] ?? null;
+}
+
+// Ижил нэртэй сэдэв байвал (том жижиг үсэг ялгахгүй) шинээр үүсгэхгүй, байгааг нь буцаана
+export async function findOrCreateTopic(subjectId, name, userId) {
+  const { rows } = await query(
+    `WITH ins AS (
+       INSERT INTO topics (subject_id, name, created_by) VALUES ($1, $2, $3)
+       ON CONFLICT (subject_id, lower(name)) DO NOTHING
+       RETURNING id, name, TRUE AS created)
+     SELECT id, name, created FROM ins
+     UNION ALL
+     SELECT id, name, FALSE FROM topics WHERE subject_id = $1 AND lower(name) = lower($2)
+     LIMIT 1`,
+    [subjectId, name, userId],
+  );
+  return rows[0];
+}
+
+export async function countRecentTopicsByUser(userId) {
+  const { rows } = await query(
+    "SELECT COUNT(*)::int AS n FROM topics WHERE created_by = $1 AND created_at > now() - interval '1 day'",
+    [userId],
+  );
+  return rows[0].n;
+}

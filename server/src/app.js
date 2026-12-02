@@ -19,6 +19,7 @@ import { ratingRoutes } from './modules/rating/rating.routes.js';
 import { resourceRoutes } from './modules/resources/resources.routes.js';
 import { reportRoutes, adminModerationRoutes } from './modules/moderation/moderation.routes.js';
 import { messageRoutes } from './modules/messages/messages.routes.js';
+import { quizRoutes } from './modules/quiz/quiz.routes.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
@@ -91,6 +92,7 @@ export function createApp() {
   api.use(resourceRoutes);
   api.use(reportRoutes);
   api.use(messageRoutes);
+  api.use(quizRoutes);
 
   // Олдоогүй API зам нь React-ийн index.html биш, JSON 404 буцаах ёстой
   api.use(() => { throw notFound('API зам олдсонгүй'); });

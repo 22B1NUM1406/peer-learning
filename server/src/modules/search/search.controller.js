@@ -7,6 +7,7 @@ export async function list(req, res) {
   const result = await service.listQuestions({
     q: optionalString(req.query.q, 'Хайлт', { max: 200 }),
     subjectId: optionalId(req.query.subject, 'Хичээл'),
+    topicId: optionalId(req.query.topic, 'Сэдэв'),
     schoolId: optionalId(req.query.school, 'Сургууль'),
     sort: requireEnum(req.query.sort ?? 'new', 'sort', ['new', 'unanswered', 'popular']),
     page, limit, offset,
