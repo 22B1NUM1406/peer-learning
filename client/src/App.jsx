@@ -13,6 +13,10 @@ import MessagesPage from './pages/MessagesPage.jsx';
 import AdminReportsPage from './pages/AdminReportsPage.jsx';
 import AdminSubjectsPage from './pages/AdminSubjectsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import QuizzesPage from './pages/QuizzesPage.jsx';
+import QuizNewPage from './pages/QuizNewPage.jsx';
+import QuizPage from './pages/QuizPage.jsx';
+import ProgressPage from './pages/ProgressPage.jsx';
 
 // Нэвтрээгүй хэрэглэгчийг /login руу шилжүүлнэ.
 // Энэ нь зөвхөн тав тухтай байдлын төлөө: жинхэнэ хамгаалалт серверийн requireAuth-д.
@@ -40,6 +44,10 @@ export default function App() {
         <Route path="/users/:id" element={<ProfilePage />} />                           {/* P7 */}
         <Route path="/messages" element={<MessagesPage />} />                           {/* P8 */}
         <Route path="/messages/:userId" element={<MessagesPage />} />
+        <Route path="/quizzes" element={<QuizzesPage />} />                             {/* Сорил (2-р шат) */}
+        <Route path="/quizzes/new" element={<QuizNewPage />} />
+        <Route path="/quizzes/:id" element={<QuizPage />} />
+        <Route path="/progress" element={<ProgressPage />} />                           {/* Ахиц (3-р шат) */}
         <Route path="/admin/reports" element={<Protected admin><AdminReportsPage /></Protected>} />   {/* P10 */}
         <Route path="/admin/subjects" element={<Protected admin><AdminSubjectsPage /></Protected>} /> {/* P11 */}
       </Route>

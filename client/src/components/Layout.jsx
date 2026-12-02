@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BookOpen, CircleHelp, Flag, FolderOpen, GraduationCap, House, Library, LogOut, MessageCircle,
-  MessagesSquare, Plus, Search, Settings, User, X,
+  BookOpen, CircleHelp, Flag, FolderOpen, GraduationCap, House, Library, ListChecks, LogOut, MessageCircle,
+  MessagesSquare, Plus, Search, Settings, TrendingUp, User, X,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useApi, useDebounced } from '../lib/hooks.js';
@@ -78,6 +78,8 @@ export default function Layout() {
           <Link to="/?sort=unanswered" className={cls(isUnanswered)} title="Хариулах"><CircleHelp size={18} /><span className="side-label">Хариулах</span></Link>
           <Link to="/subjects" className={cls(onSubjects && !isResources)} title="Хичээлүүд"><BookOpen size={18} /><span className="side-label">Хичээлүүд</span></Link>
           <Link to="/subjects?tab=resources" className={cls(isResources)} title="Материал"><FolderOpen size={18} /><span className="side-label">Материал</span></Link>
+          <NavLink to="/quizzes" className={({ isActive }) => cls(isActive)} title="Сорил"><ListChecks size={18} /><span className="side-label">Сорил</span></NavLink>
+          <NavLink to="/progress" className={({ isActive }) => cls(isActive)} title="Миний ахиц"><TrendingUp size={18} /><span className="side-label">Миний ахиц</span></NavLink>
           <NavLink to="/messages" className={({ isActive }) => cls(isActive)} title="Мессеж">
             <MessageCircle size={18} /><span className="side-label">Мессеж</span>
             {newMessage && <span className="dot" aria-label="шинэ мессеж" />}
@@ -135,6 +137,8 @@ export default function Layout() {
           </Link>
           <GlobalSearch />
           <div className="topbar-right">
+            {/* Утсанд хажуугийн цэс нуугдана: сорил, ахиц руу эндээс орно */}
+            <NavLink to="/quizzes" className="icon-btn top-quiz" aria-label="Сорил" title="Сорил"><ListChecks size={19} /></NavLink>
             <NotificationBell />
             <Link to={`/users/${user.id}`} className="top-me" aria-label="Миний профайл"><Avatar name={user.name} size={30} /></Link>
           </div>

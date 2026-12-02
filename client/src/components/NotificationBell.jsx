@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, BellOff, BookOpen, Bookmark, CheckCheck, CircleCheck, MessageSquareText, ThumbsUp } from 'lucide-react';
+import { Bell, BellOff, BookOpen, Bookmark, CheckCheck, CircleCheck, ListChecks, MessageSquareText, ShieldCheck, ThumbsUp } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { timeAgo } from '../lib/format.js';
 
@@ -13,9 +13,11 @@ const TEXT = {
   new_question: 'Таны туслах хичээлд шинэ асуулт ирлээ',
   vote: 'Таны хариултыг “тустай” гэж үнэллээ',
   followed_answer: 'Таны хадгалсан асуултад шинэ хариулт ирлээ',
+  verified: 'Таны хариултыг туслагчид баталгаажууллаа',
+  quiz_created: 'Таны хариултаас сорил зохиолоо',
 };
 
-const ICON = { new_answer: MessageSquareText, accepted: CircleCheck, new_question: BookOpen, vote: ThumbsUp, followed_answer: Bookmark };
+const ICON = { new_answer: MessageSquareText, accepted: CircleCheck, new_question: BookOpen, vote: ThumbsUp, followed_answer: Bookmark, verified: ShieldCheck, quiz_created: ListChecks };
 
 export default function NotificationBell() {
   const [data, setData] = useState({ notifications: [], unread: 0 });

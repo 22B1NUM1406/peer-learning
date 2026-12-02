@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { BookOpen, FileText, FolderOpen, ImageIcon, Link2, MessagesSquare, Plus, Trash2, Users } from 'lucide-react';
+import { BookOpen, FileText, FolderOpen, ImageIcon, Link2, ListChecks, MessageSquarePlus, MessagesSquare, Plus, Trash2, TriangleAlert, Users } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi } from '../lib/hooks.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -8,6 +8,8 @@ import { useFeedback } from '../lib/feedback.jsx';
 import { notifyProfileChanged } from '../components/Layout.jsx';
 import { fileSize, timeAgo } from '../lib/format.js';
 import QuestionCard from '../components/QuestionCard.jsx';
+import QuizList from '../components/QuizList.jsx';
+import { plainText } from '../components/RichText.jsx';
 import ReportButton from '../components/ReportButton.jsx';
 import { Avatar, Empty, ErrorText, Loading, Tabs } from '../components/ui.jsx';
 
@@ -40,11 +42,12 @@ export default function SubjectPage() {
         </div>
       </header>
       <Tabs
-        tabs={[['questions', 'Асуултууд', MessagesSquare, sj.questionCount], ['resources', 'Материал', FolderOpen], ['helpers', 'Туслах боломжтой оюутнууд', Users]]}
+        tabs={[['questions', 'Асуултууд', MessagesSquare, sj.questionCount], ['quizzes', 'Сорил', ListChecks], ['resources', 'Материал', FolderOpen], ['helpers', 'Туслах боломжтой оюутнууд', Users]]}
         value={tab}
         onChange={(t) => setParams(t === 'questions' ? {} : { tab: t }, { replace: true })}
       />
       {tab === 'questions' && <SubjectQuestions subjectId={id} />}
+      {tab === 'quizzes' && <><HardQuizzes subjectId={id} /><QuizList subjectId={id} showSubject={false} /></>}
       {tab === 'resources' && <Resources subjectId={id} />}
       {tab === 'helpers' && <Helpers subjectId={id} />}
     </>
@@ -172,5 +175,32 @@ function Helpers({ subjectId }) {
         ))}
       </ul>
     </>
+  );
+}
+
+// 3-р шат: хичээлийн хамгийн их алдагдсан сорилууд. Цөөн оролдлогоос дүгнэхгүй, оюутны нэр харагдахгүй.
+// Хажууд нь "Энэ сэдвээр асуулт асуух": сорилоор илэрсэн дутагдал шинэ хэлэлцүүлгийн эхлэл болно.
+function HardQuizzes({ subjectId }) {
+  const { data } = useApi(`/subjects/${subjectId}/hard-quizzes`);
+  if (!data?.quizzes.length) return null;
+  return (
+    <section className="panel hard-quizzes">
+      <h2 className="panel-title"><TriangleAlert size={16} />Олон оюутан алдсан асуултууд</h2>
+      <p className="muted small">Эхний оролдлогоор тооцсон. {data.minAttempts}-аас доош оюутан бөглөсөн асуулт энд гарахгүй.</p>
+      <ul>
+        {data.quizzes.map((z) => (
+          <li key={z.id}>
+            <span className="hard-rate" title={`${z.attempts} оюутнаас ${z.wrong} нь алдсан`}>{z.wrongRate}%</span>
+            <div className="grow">
+              <Link to={`/quizzes/${z.id}`}>{plainText(z.prompt)}</Link>
+              <div className="muted small">{z.attempts} оюутнаас {z.wrong} нь алдсан{z.topicName && ` · ${z.topicName}`}</div>
+            </div>
+            <Link to={`/questions/new?subject=${subjectId}${z.topicId ? `&topic=${z.topicId}` : ''}`} className="btn btn-secondary btn-sm">
+              <MessageSquarePlus size={14} />Энэ сэдвээр асуулт асуух
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

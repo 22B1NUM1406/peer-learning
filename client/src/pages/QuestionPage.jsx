@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Award, BookOpen, Bookmark, BookmarkCheck, Check, CircleCheck, Hourglass, MessageSquareText,
-  Pencil, Sparkles, ThumbsUp, Trash2,
+  ArrowLeft, Award, BookOpen, Bookmark, BookmarkCheck, Bot, Check, CircleCheck, Hourglass, Lightbulb, ListChecks,
+  MessageSquareText, Pencil, ShieldCheck, Sparkles, ThumbsUp, Trash2,
 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useApi } from '../lib/hooks.js';
@@ -14,6 +14,7 @@ import RichText from '../components/RichText.jsx';
 import MarkdownEditor from '../components/MarkdownEditor.jsx';
 import ReportButton from '../components/ReportButton.jsx';
 import SuggestedHelpers from '../components/SuggestedHelpers.jsx';
+import { VERIFY_THRESHOLD } from '../lib/learning.js';
 
 // P4: Асуултын дэлгэрэнгүй (FR-08–FR-12, FR-14, FR-15, FR-32–FR-34)
 export default function QuestionPage() {
@@ -61,6 +62,7 @@ export default function QuestionPage() {
           <Link to="/" className="back-link"><ArrowLeft size={15} />Асуултууд</Link>
           <span aria-hidden="true">/</span>
           <Link to={`/subjects/${q.subject.id}`}>{q.subject.name}</Link>
+          {q.topic && <><span aria-hidden="true">/</span><span className="crumb-topic">{q.topic.name}</span></>}
         </nav>
 
         <section className="question-card">
@@ -73,6 +75,13 @@ export default function QuestionPage() {
           {q.isHidden && <p className="warn">Энэ асуулт нуугдсан. Зөвхөн админд харагдаж байна.</p>}
 
           <RichText text={q.body} />
+
+          {q.attempt && (
+            <div className="attempt-block">
+              <div className="attempt-label"><Lightbulb size={14} />Асуугчийн оролдлого</div>
+              <RichText text={q.attempt} />
+            </div>
+          )}
 
           <div className="post-foot">
             <div className="actions">
@@ -94,6 +103,8 @@ export default function QuestionPage() {
 
           <Comments comments={q.comments} postUrl={`/questions/${q.id}/comments`} onChange={(msg) => run(async () => {}, msg)} />
         </section>
+
+        <HintPanel q={q} reload={reload} />
 
         <div className="answers-head">
           <h2 className="answers-title"><MessageSquareText size={17} />{q.answers.length} хариулт</h2>
@@ -176,6 +187,8 @@ function Answer({ a, question, run, confirm }) {
   const [body, setBody] = useState(a.body);
 
   const toggleVote = () => run(() => api(`/answers/${a.id}/vote`, { method: a.votedByMe ? 'DELETE' : 'POST' }));
+  const toggleVerify = () => run(() => api(`/answers/${a.id}/verification`, { method: a.verifiedByMe ? 'DELETE' : 'PUT' }),
+    a.verifiedByMe ? 'Баталгаажуулалтаа буцаалаа' : 'Зөв гэж баталгаажууллаа');
   const toggleAccept = () => run(() => api(`/questions/${question.id}/accepted`, {
     method: 'PUT', body: { answerId: a.isAccepted ? null : a.id },
   }), a.isAccepted ? '“Тусалсан” тэмдэглэгээг болиулав' : '“Тусалсан” гэж тэмдэглэлээ');
@@ -190,9 +203,16 @@ function Answer({ a, question, run, confirm }) {
   };
 
   return (
-    <li className={`answer ${a.isAccepted ? 'is-accepted' : ''}`}>
-      {a.isAccepted && (
-        <div className="accepted-label"><CircleCheck size={15} />Асуугчид тусалсан хариулт</div>
+    <li className={`answer ${a.isAccepted ? 'is-accepted' : ''} ${a.isVerified ? 'is-verified' : ''}`}>
+      {(a.isAccepted || a.isVerified) && (
+        <div className="answer-labels">
+          {a.isAccepted && <span className="accepted-label"><CircleCheck size={15} />Асуугчид тусалсан</span>}
+          {a.isVerified && (
+            <span className="verified-label" title={`Энэ хичээлийн ${a.verifyCount} туслагч зөв гэж үнэлсэн`}>
+              <ShieldCheck size={15} />Баталгаажсан · {a.verifyCount} туслагч
+            </span>
+          )}
+        </div>
       )}
       <div className="answer-body">
         <div className="vote-col">
@@ -227,6 +247,21 @@ function Answer({ a, question, run, confirm }) {
                   title={a.isAccepted ? '“Тусалсан” тэмдэглэгээг болиулах' : 'Энэ хариулт танд тусалсан бол тэмдэглэнэ'}>
                   <Check size={14} strokeWidth={3} />{a.isAccepted ? 'Тусалсан' : 'Тусалсан гэж тэмдэглэх'}
                 </button>
+              )}
+              {a.canVerify && (
+                <button className={`verify-btn ${a.verifiedByMe ? 'on' : ''}`} onClick={toggleVerify} aria-pressed={a.verifiedByMe}
+                  title="Та энэ хичээлийн туслагч. Хариулт зөв бол баталгаажуулна уу">
+                  <ShieldCheck size={14} />{a.verifiedByMe ? 'Баталгаажуулсан' : 'Зөв гэж баталгаажуулах'}
+                  {!a.isVerified && <span className="verify-count">{a.verifyCount}/{VERIFY_THRESHOLD}</span>}
+                </button>
+              )}
+              {!a.canVerify && !a.isVerified && a.verifyCount > 0 && (
+                <span className="muted small"><ShieldCheck size={13} /> {a.verifyCount}/{VERIFY_THRESHOLD} баталгаажуулалт</span>
+              )}
+              {a.isVerified && (
+                <Link to={`/quizzes/new?answer=${a.id}`} className="link-btn" title="Энэ баталгаажсан тайлбараас сорилын асуулт зохионо">
+                  <ListChecks size={14} />Сорил зохиох
+                </Link>
               )}
               {a.isMine && !editing && <button className="link-btn" onClick={() => setEditing(true)}><Pencil size={14} />Засах</button>}
               {a.isMine && <button className="link-btn danger" onClick={remove}><Trash2 size={14} />Устгах</button>}
@@ -350,6 +385,60 @@ function RelatedQuestions({ questionId }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+// 1-р шат: хиймэл оюун ухааны сэжүүр. Оюутан эхлээд өөрөө оролдоно, сэжүүр нь бэлэн хариулт биш.
+// Сэжүүрийг оюутнуудын хариултаас тусад нь, баталгаажаагүй гэж тэмдэглэж харуулна.
+function HintPanel({ q, reload }) {
+  const { toast } = useFeedback();
+  const [busy, setBusy] = useState(false);
+  if (!q.isMine && q.hints.length === 0) return null;
+
+  const request = async () => {
+    setBusy(true);
+    try {
+      await api(`/questions/${q.id}/hints`, { method: 'POST' });
+      await reload();
+    } catch (err) { toast(err.message, { tone: 'error' }); }
+    setBusy(false);
+  };
+
+  return (
+    <section className="hint-panel" aria-label="Хиймэл оюун ухааны сэжүүр">
+      <div className="hint-panel-head">
+        <span className="hint-panel-icon"><Bot size={16} /></span>
+        <div className="grow">
+          <h2>Хиймэл оюун ухааны сэжүүр</h2>
+          <p className="muted small">Бэлэн хариулт биш, дараагийн алхмыг чиглүүлнэ. Оюутнуудын хариултаас тусдаа, баталгаажаагүй.</p>
+        </div>
+        {q.isMine && q.canRequestHint && (
+          <button className="btn btn-secondary btn-sm" onClick={request} disabled={busy}>
+            <Lightbulb size={15} />{busy ? 'Бодож байна…' : q.hints.length ? 'Дараагийн сэжүүр' : 'Сэжүүр авах'}
+            <span className="hint-left">{q.hintsLeft} үлдсэн</span>
+          </button>
+        )}
+      </div>
+      {q.isMine && !q.attempt && (
+        <p className="hint-need">
+          Сэжүүр авахын тулд эхлээд өөрөө юу оролдсоноо бичнэ үү.{' '}
+          <Link to={`/questions/${q.id}/edit`}>Оролдлого нэмэх</Link>
+        </p>
+      )}
+      {q.hints.length > 0 && (
+        <ol className="hint-list">
+          {q.hints.map((h, i) => (
+            <li key={h.id}>
+              <span className="hint-tag">Сэжүүр {i + 1} · Баталгаажаагүй</span>
+              <RichText text={h.body} />
+            </li>
+          ))}
+        </ol>
+      )}
+      {q.isMine && q.hints.length > 0 && q.hintsLeft === 0 && (
+        <p className="muted small">Энэ асуултын сэжүүр дууссан. Оюутнуудын хариултыг хүлээнэ үү.</p>
+      )}
     </section>
   );
 }

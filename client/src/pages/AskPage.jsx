@@ -4,8 +4,9 @@ import { api } from '../lib/api.js';
 import { useDebounced, useSchools, useSubjectsState } from '../lib/hooks.js';
 import SubjectPicker from '../components/SubjectPicker.jsx';
 import SuggestedHelpers from '../components/SuggestedHelpers.jsx';
+import TopicPicker from '../components/TopicPicker.jsx';
 import MarkdownEditor from '../components/MarkdownEditor.jsx';
-import { EyeOff, User } from 'lucide-react';
+import { EyeOff, Lightbulb, User } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { ErrorText, Loading, PageHeader } from '../components/ui.jsx';
 import { useFeedback } from '../lib/feedback.jsx';
@@ -23,7 +24,10 @@ export default function AskPage() {
   const subjects = [...loadedSubjects, ...added.filter((a) => !loadedSubjects.some((s) => s.id === a.id))];
   const schools = useSchools();
 
-  const [form, setForm] = useState({ title: '', body: '', subjectId: search.get('subject') ?? '', isAnonymous: false });
+  const [form, setForm] = useState({
+    title: '', body: '', attempt: '', isAnonymous: false,
+    subjectId: search.get('subject') ?? '', topicId: search.get('topic') ?? '',
+  });
   const [loaded, setLoaded] = useState(!editing);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -33,7 +37,10 @@ export default function AskPage() {
   useEffect(() => {
     if (!editing) return;
     api(`/questions/${id}`).then(({ question: q }) => {
-      setForm({ title: q.title, body: q.body, subjectId: String(q.subject.id), isAnonymous: q.isAnonymous });
+      setForm({
+        title: q.title, body: q.body, attempt: q.attempt ?? '', isAnonymous: q.isAnonymous,
+        subjectId: String(q.subject.id), topicId: q.topic ? String(q.topic.id) : '',
+      });
       setLoaded(true);
     }).catch(setError);
   }, [id, editing]);
@@ -56,11 +63,17 @@ export default function AskPage() {
     setError(null);
     try {
       if (editing) {
-        await api(`/questions/${id}`, { method: 'PATCH', body: { title: form.title, body: form.body, subjectId: Number(form.subjectId) } });
+        await api(`/questions/${id}`, {
+          method: 'PATCH',
+          body: { title: form.title, body: form.body, subjectId: Number(form.subjectId), topicId: form.topicId || null, attempt: form.attempt },
+        });
         toast('Асуулт хадгалагдлаа');
         navigate(`/questions/${id}`);
       } else {
-        const d = await api('/questions', { method: 'POST', body: { ...form, subjectId: Number(form.subjectId) } });
+        const d = await api('/questions', {
+          method: 'POST',
+          body: { ...form, subjectId: Number(form.subjectId), topicId: form.topicId || null, attempt: form.attempt || null },
+        });
         toast('Асуулт нийтлэгдлээ');
         navigate(`/questions/${d.id}`);
       }
@@ -103,7 +116,7 @@ export default function AskPage() {
           <span className="field-label">Хичээл</span>
           <SubjectPicker
             subjects={subjects} schools={schools} value={form.subjectId} required loading={!subjectsLoaded}
-            onChange={(subjectId) => setForm((f) => ({ ...f, subjectId }))}
+            onChange={(subjectId) => setForm((f) => ({ ...f, subjectId, topicId: subjectId === f.subjectId ? f.topicId : '' }))}
             onCreated={(s) => setAdded((list) => [...list, s])}
           />
           {!editing && form.subjectId && (
@@ -115,9 +128,26 @@ export default function AskPage() {
         </div>
 
         <div className="field">
+          <span className="field-label">Сэдэв <span className="muted">(заавал биш)</span></span>
+          <TopicPicker subjectId={form.subjectId} value={form.topicId} onChange={(topicId) => setForm((f) => ({ ...f, topicId }))} />
+          <small className="field-help">Сэдэв сонговол ижил сэдвийн асуулт, сорилтой холбогдож, хүндрэлтэй сэдвийг илрүүлэхэд тусална.</small>
+        </div>
+
+        <div className="field">
           <label htmlFor="q-body" className="field-label">Дэлгэрэнгүй</label>
           <MarkdownEditor id="q-body" value={form.body} onChange={(body) => setForm((f) => ({ ...f, body }))} required rows={9}
             placeholder="Юуг ойлгохгүй байгаа, юу оролдсоноо бичвэл илүү сайн хариулт авна. Кодоо ``` дотор хуулж оруулаарай." />
+        </div>
+
+        {/* 1-р шат: оюутан эхлээд өөрөө оролдоно. Оролдлого бичсэн бол хиймэл оюун ухаанаас сэжүүр авна. */}
+        <div className="field attempt-field">
+          <label htmlFor="q-attempt" className="field-label"><Lightbulb size={15} />Юуг оролдсон бэ? <span className="muted">(заавал биш)</span></label>
+          <textarea id="q-attempt" rows={4} maxLength={5000} value={form.attempt}
+            onChange={(e) => setForm((f) => ({ ...f, attempt: e.target.value }))}
+            placeholder="Өөрөө юу хийж үзсэн, хаана гацсанаа бичнэ үү. Жишээ нь: давталтаар бичиж чадсан, рекурсээр суурь нөхцөлийг ойлгохгүй байна." />
+          <small className="field-help">
+            Оролдлогоо бичвэл асуултаа нийтэлсний дараа хиймэл оюун ухаанаас сэжүүр авч болно. Сэжүүр бэлэн хариулт өгөхгүй, дараагийн алхмыг л чиглүүлнэ.
+          </small>
         </div>
 
         {!editing && (

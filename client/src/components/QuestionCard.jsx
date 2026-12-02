@@ -28,6 +28,7 @@ export default function QuestionCard({ q, showSubject = true }) {
         <div className="q-foot">
           <div className="q-tags">
             {showSubject && <Link to={`/subjects/${q.subject.id}`} className="tag">{q.subject.name}</Link>}
+            {q.topic && <span className="tag tag-topic">{q.topic.name}</span>}
             {state === 'none' && <span className="q-waiting"><Hourglass size={12} />Хариулт хүлээж байна</span>}
             {/* Утсанд зүүн багана нуугдах тул тоог энд харуулна */}
             <span className="q-inline-stats">
