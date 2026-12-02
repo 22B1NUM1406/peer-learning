@@ -352,3 +352,88 @@ export const messages = [
 
 // Дараа унших гэж хадгалсан асуулт: [оюутан, асуултын индекс]
 export const bookmarks = [['enkhjin', 6], ['enkhjin', 0], ['khulan', 10], ['tuguldur', 20], ['nomin', 18]];
+
+// ---------------------------------------------------------------------------------------------
+// Суралцахуйн мөчлөг (008): сэдэв, оролдлого, туслагчдын баталгаажуулалт, сорил, оролдлого.
+// Өмнө контент орсон өгөгдлийн санд ч нэг удаа нэмэгдэнэ (seed-content.js-ийн seedLearning).
+// Асуултыг гарчгаар нь олно.
+
+// Туслах хичээл нэмэх: баталгаажуулалтад хариулагч, асуугчаас өөр хоёр туслагч хэрэгтэй
+export const extraHelps = [['bilguun', 'ds'], ['temuulen', 'ds'], ['oyunchimeg', 'db'], ['nomin', 'web']];
+
+// Хичээл бүрийн сэдэв ба тухайн сэдэвт хамаарах асуултууд
+export const topics = [
+  { subject: 'ds', name: 'Стек ба дараалал', questions: ['Stack ба queue-ийн ялгааг амьдралын жишээгээр тайлбарлана уу'] },
+  { subject: 'ds', name: 'Холбоост жагсаалт', questions: ['Linked list-ийг массиваас хэзээ илүү гэж үзэх вэ?'] },
+  { subject: 'ds', name: 'Мод', questions: ['Binary search tree-ээс хоёр хүүхэдтэй зангилааг хэрхэн устгах вэ?'] },
+  { subject: 'ds', name: 'Эрэмбэлэлт', questions: ['Heap sort-ийн хугацааны үнэлгээ яагаад O(n log n) байдаг вэ?'] },
+  { subject: 'db', name: 'JOIN', questions: ['LEFT JOIN ба INNER JOIN-ий ялгаа юу вэ?'] },
+  { subject: 'db', name: 'Нормчлол', questions: ['3NF гэж юу вэ, заавал хүргэх ёстой юу?'] },
+  { subject: 'db', name: 'Транзакц', questions: ['Transaction-ий ACID шинжийг энгийнээр тайлбарлаж өгөөч'] },
+  { subject: 'db', name: 'Индекс', questions: ['Индекс нэмэхэд query яагаад хурдан болдог вэ? Сул тал бий юу?'] },
+  { subject: 'web', name: 'React', questions: ['React-д useEffect хоёр удаа ажиллаад байна'] },
+  { subject: 'web', name: 'HTTP ба CORS', questions: ["CORS алдаа: No 'Access-Control-Allow-Origin' header"] },
+  { subject: 'web', name: 'Express', questions: ['Express-д POST хүсэлтийн req.body хоосон ирээд байна'] },
+  { subject: 'web', name: 'Нэвтрэлт', questions: ['Нэвтрэлтэд JWT эсвэл session cookie, аль нь аюулгүй вэ?'] },
+];
+
+// Асуугчийн "Юуг оролдсон бэ" хэсэг
+export const attempts = [
+  ['Heap sort-ийн хугацааны үнэлгээ яагаад O(n log n) байдаг вэ?',
+    'Heap үүсгэх нь O(n) гэдгийг уншсан. Дараа нь хамгийн их элементийг n удаа гаргаж, тус бүрд heapify хийхэд log n гэж бодсон ч хоёрыг хэрхэн нийлүүлж тооцохоо ойлгохгүй байна.'],
+  ['Нэвтрэлтэд JWT эсвэл session cookie, аль нь аюулгүй вэ?',
+    'JWT-г localStorage-д хадгалах жишээ олон байна. Гэхдээ XSS халдлагад хулгайлагдаж болно гэж уншсан. Session cookie-г httpOnly болговол яг юу өөрчлөгдөхийг ойлгохгүй байна.'],
+];
+
+// Баталгаажуулалт: [асуулт, хариултын индекс, туслагчид, хариултаас хойш хэдэн цагт]
+export const verifications = [
+  ['Stack ба queue-ийн ялгааг амьдралын жишээгээр тайлбарлана уу', 0, ['bilguun', 'temuulen'], 30],
+  ['Linked list-ийг массиваас хэзээ илүү гэж үзэх вэ?', 0, ['bilguun', 'temuulen'], 20],
+  ['LEFT JOIN ба INNER JOIN-ий ялгаа юу вэ?', 0, ['anujin', 'oyunchimeg'], 12],
+  ["CORS алдаа: No 'Access-Control-Allow-Origin' header", 0, ['temuulen', 'nomin'], 10],
+];
+
+// Сорил: баталгаажсан хариултаас. attempts: [оюутан, сонгосон хувилбарын индекс] (эхний оролдлого)
+export const quizzes = [
+  {
+    source: 'Stack ба queue-ийн ялгааг амьдралын жишээгээр тайлбарлана уу', answer: 0, author: 'khulan', ago: 9 * D,
+    prompt: 'Хөтчийн “Буцах” товч өмнөх хуудсуудыг аль өгөгдлийн бүтцээр хадгалдаг вэ?',
+    options: ['Stack (LIFO)', 'Queue (FIFO)', 'Heap', 'Hash table'],
+    correct: 0,
+    explanation: 'Хамгийн сүүлд үзсэн хуудас хамгийн түрүүнд буцаж нээгддэг. Сүүлд орсон нь эхэлж гарах нь stack-ийн LIFO зарчим. Queue бол эхэлж орсон нь эхэлж гарна.',
+    attempts: [['enkhjin', 0], ['tuguldur', 0], ['nomin', 0], ['ariunzaya', 1], ['sarnai', 0], ['dulguun', 0]],
+    helpful: ['enkhjin', 'nomin', 'ariunzaya'],
+  },
+  {
+    source: 'Linked list-ийг массиваас хэзээ илүү гэж үзэх вэ?', answer: 0, author: 'tuguldur', ago: 8 * D,
+    prompt: 'n элементтэй холбоост жагсаалтын i-р элементэд хандах хугацааны үнэлгээ хэд вэ?',
+    options: ['O(n)', 'O(1)', 'O(log n)', 'O(n log n)'],
+    correct: 0,
+    explanation: 'Холбоост жагсаалтад элементүүд санах ойд дараалж байрладаггүй. i-р элементэд хүрэхийн тулд толгойгоос эхлэн нэг нэгээр нь дамжих тул хамгийн муу тохиолдолд n алхам буюу O(n) болно. O(1) бол массивын хувьд.',
+    attempts: [['khulan', 1], ['enkhjin', 1], ['ariunzaya', 1], ['nomin', 0], ['sarnai', 2], ['temuulen', 0]],
+    helpful: ['khulan', 'temuulen'],
+  },
+  {
+    source: 'LEFT JOIN ба INNER JOIN-ий ялгаа юу вэ?', answer: 0, author: 'nomin', ago: 7 * D,
+    prompt: 'Захиалга хийгээгүй хэрэглэгчдийг ч үр дүнд оруулж, хэрэглэгч бүрийн захиалгын тоог гаргахад аль JOIN-ийг хэрэглэх вэ?',
+    options: ['users LEFT JOIN orders', 'users INNER JOIN orders', 'users CROSS JOIN orders', 'Аль ч JOIN ижил үр дүн өгнө'],
+    correct: 0,
+    explanation: 'INNER JOIN нь хоёр хүснэгтэд хоёуланд нь тохирох мөртэй хэрэглэгчийг л буцаана. LEFT JOIN нь зүүн талын бүх хэрэглэгчийг үлдээж, захиалгагүй бол NULL тавина. Дараа нь COUNT(orders.id) нь тэдэнд 0 гаргана.',
+    attempts: [['tuguldur', 0], ['enkhjin', 1], ['khulan', 0], ['temuulen', 0], ['ariunzaya', 3]],
+    helpful: ['tuguldur', 'khulan'],
+  },
+  {
+    source: "CORS алдаа: No 'Access-Control-Allow-Origin' header", answer: 0, author: 'enkhjin', ago: 6 * D,
+    prompt: 'React (localhost:5173)-ээс Express (localhost:3000) руу хүсэлт илгээхэд CORS алдаа гарлаа. Хаана засах вэ?',
+    options: [
+      'Сервер Access-Control-Allow-Origin толгойг буцаана (эсвэл Vite proxy ашиглана)',
+      'fetch-д mode: “no-cors” нэмнэ',
+      'Хөтчийн аюулгүй байдлын тохиргоог унтраана',
+      'React-ийн портыг 3000 болгоно',
+    ],
+    correct: 0,
+    explanation: 'CORS-ийг хөтөч шалгадаг ч зөвшөөрлийг сервер өгдөг. Сервер тухайн origin-ийг зөвшөөрсөн толгой буцаавал хөтөч хариуг уншуулна. mode: “no-cors” нь хариуг уншигдахгүй болгодог тул асуудлыг шийдэхгүй.',
+    attempts: [['khulan', 1], ['nomin', 0], ['ariunzaya', 1], ['sarnai', 3], ['tuguldur', 0], ['temuulen', 0]],
+    helpful: ['nomin', 'tuguldur'],
+  },
+];

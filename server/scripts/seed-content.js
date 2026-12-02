@@ -24,6 +24,7 @@ const client = await pool.connect();
 try {
   await client.query('BEGIN');
   await seed();
+  await seedLearning();
   await client.query('COMMIT');
 } catch (err) {
   await client.query('ROLLBACK');
@@ -182,4 +183,106 @@ async function seed() {
   for (const u of data.users) {
     console.log(`  ${`${u.key}${DOMAIN}`.padEnd(24)} ${u.name.padEnd(12)} ${u.faculty} ${u.year}-р курс  оноо ${rep[u.key]}`);
   }
+}
+
+// Суралцахуйн мөчлөгийн контент (008): өмнө контент орсон өгөгдлийн санд ч нэг удаа нэмэгдэнэ.
+// Контентын оюутнууд байхгүй, эсвэл тэдний зохиосон сорил аль хэдийн байвал юу ч хийхгүй.
+async function seedLearning() {
+  const emails = data.users.map((u) => `${u.key}${DOMAIN}`);
+  const users = await client.query('SELECT id, email FROM users WHERE email = ANY($1)', [emails]);
+  if (users.rowCount < data.users.length) return;
+  const U = Object.fromEntries(users.rows.map((r) => [r.email.slice(0, -DOMAIN.length), r.id]));
+  const done = await client.query('SELECT 1 FROM quiz_questions WHERE author_id = ANY($1) LIMIT 1', [Object.values(U)]);
+  if (done.rowCount) return;
+
+  const subjectId = async (key) => {
+    const s = data.subjects.find((x) => x.key === key);
+    const r = await client.query('SELECT id FROM subjects WHERE lower(name) = lower($1) OR code = $2 ORDER BY (lower(name) = lower($1)) DESC LIMIT 1', [s.name, s.code]);
+    if (!r.rowCount) throw new Error(`Хичээл олдсонгүй: ${s.name}`);
+    return r.rows[0].id;
+  };
+  const question = async (title) => {
+    const r = await client.query('SELECT id, author_id, created_at FROM questions WHERE title = $1 ORDER BY id LIMIT 1', [title]);
+    if (!r.rowCount) throw new Error(`Асуулт олдсонгүй: ${title}`);
+    return r.rows[0];
+  };
+  const answerOf = async (qid, index) => {
+    const r = await client.query('SELECT id, author_id, created_at FROM answers WHERE question_id = $1 ORDER BY created_at, id', [qid]);
+    if (!r.rows[index]) throw new Error(`Хариулт олдсонгүй: асуулт ${qid}, ${index}`);
+    return r.rows[index];
+  };
+  const hoursAfter = (date, h) => new Date(Math.min(new Date(date).getTime() + h * 3600 * 1000, now - 60 * 1000));
+
+  for (const [who, key] of data.extraHelps) {
+    await client.query('INSERT INTO user_subjects (user_id, subject_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [U[who], await subjectId(key)]);
+  }
+
+  let topicCount = 0;
+  for (const t of data.topics) {
+    const sid = await subjectId(t.subject);
+    const r = await client.query(
+      `INSERT INTO topics (subject_id, name, created_at) VALUES ($1, $2, $3)
+       ON CONFLICT (subject_id, lower(name)) DO UPDATE SET name = topics.name RETURNING id`,
+      [sid, t.name, at(20 * 24)],
+    );
+    topicCount += 1;
+    for (const title of t.questions) {
+      await client.query('UPDATE questions SET topic_id = $2 WHERE id = $1 AND topic_id IS NULL', [(await question(title)).id, r.rows[0].id]);
+    }
+  }
+
+  for (const [title, text] of data.attempts) {
+    await client.query('UPDATE questions SET attempt = $2 WHERE id = $1 AND attempt IS NULL', [(await question(title)).id, text]);
+  }
+
+  for (const [title, index, verifiers, after] of data.verifications) {
+    const q = await question(title);
+    const a = await answerOf(q.id, index);
+    for (const [k, who] of verifiers.entries()) {
+      if (U[who] === a.author_id || U[who] === q.author_id) throw new Error(`Баталгаажуулагч буруу: ${title}`);
+      await client.query('INSERT INTO answer_verifications (user_id, answer_id, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
+        [U[who], a.id, hoursAfter(a.created_at, after + k)]);
+    }
+    await client.query('INSERT INTO notifications (user_id, type, question_id, is_read, created_at) VALUES ($1, $2, $3, TRUE, $4)',
+      [a.author_id, 'verified', q.id, hoursAfter(a.created_at, after + verifiers.length)]);
+  }
+
+  let attemptCount = 0;
+  for (const z of data.quizzes) {
+    const q = await question(z.source);
+    const a = await answerOf(q.id, z.answer);
+    const meta = await client.query('SELECT subject_id, topic_id FROM questions WHERE id = $1', [q.id]);
+    const created = at(z.ago);
+    const r = await client.query(
+      `INSERT INTO quiz_questions (author_id, source_question_id, source_answer_id, subject_id, topic_id, prompt, explanation, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+      [U[z.author], q.id, a.id, meta.rows[0].subject_id, meta.rows[0].topic_id, z.prompt, z.explanation, created],
+    );
+    const zid = r.rows[0].id;
+    const optionIds = [];
+    for (const [i, body] of z.options.entries()) {
+      const o = await client.query('INSERT INTO quiz_options (quiz_question_id, position, body, is_correct) VALUES ($1, $2, $3, $4) RETURNING id',
+        [zid, i + 1, body, i === z.correct]);
+      optionIds.push(o.rows[0].id);
+    }
+    if (a.author_id !== U[z.author]) {
+      await client.query('INSERT INTO notifications (user_id, type, question_id, is_read, created_at) VALUES ($1, $2, $3, TRUE, $4)',
+        [a.author_id, 'quiz_created', q.id, created]);
+    }
+    for (const [k, [who, choice]] of z.attempts.entries()) {
+      if (who === z.author) throw new Error(`Зохиогч өөрийн сорилыг бөглөсөн: ${z.prompt}`);
+      await client.query(
+        'INSERT INTO quiz_attempts (user_id, quiz_question_id, option_id, is_correct, duration_ms, created_at) VALUES ($1, $2, $3, $4, $5, $6)',
+        [U[who], zid, optionIds[choice], choice === z.correct, 15000 + 7000 * k, at(z.ago - 2 - 5 * k)],
+      );
+      attemptCount += 1;
+    }
+    for (const who of z.helpful) {
+      await client.query('INSERT INTO quiz_ratings (user_id, quiz_question_id, helpful, created_at) VALUES ($1, $2, TRUE, $3)',
+        [U[who], zid, at(z.ago - 30)]);
+    }
+  }
+
+  console.log(`Суралцахуйн мөчлөг: ${topicCount} сэдэв, ${data.verifications.length} баталгаажсан хариулт, `
+    + `${data.quizzes.length} сорил, ${attemptCount} оролдлого нэмэв.`);
 }
