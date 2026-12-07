@@ -16,13 +16,13 @@ export async function getProfile(id, viewer) {
     repo.subjectActivity(id, { includeAnonymous }),
     repo.topHelperSubjects(id),
   ]);
-  const { notifyNewQuestions, notifyEmail, anonQuestionCount, ...pub } = profile;
+  const { notifyNewQuestions, anonQuestionCount, ...pub } = profile;
   // Нэрээ нуусан асуултыг бусдад тоолж харуулбал хэн асуусныг таах боломжтой (QA тестээр илэрсэн)
   if (!includeAnonymous) pub.questionCount -= anonQuestionCount;
   return {
     ...pub,
     // Мэдэгдлийн тохиргоо хувийн мэдээлэл тул зөвхөн өөрт нь
-    ...(isMe ? { notifyNewQuestions, notifyEmail } : {}),
+    ...(isMe ? { notifyNewQuestions } : {}),
     level: levelFor(profile.reputation),
     badges: badgesFor(profile, topSubjects),
     subjectActivity: activity,

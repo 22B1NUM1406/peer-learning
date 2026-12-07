@@ -110,8 +110,6 @@ Railway-ийн Variables-д тохируулах хувьсагчид:
 | `ADMIN_PASSWORD` | Админы нууц үг (8+ тэмдэгт) |
 | `UPLOAD_DIR` | `/data/uploads` (volume-ийг `/data`-д холбоно) |
 | `ANTHROPIC_API_KEY` | AI сэжүүрийн түлхүүр (заавал биш; байхгүй бол сэжүүр унтарна) |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Имэйл мэдэгдэл (заавал биш). `EMAIL_FROM` нь Resend дээр баталгаажуулсан домэйны хаяг байна |
-| `APP_URL` | Имэйл дэх холбоосын үндсэн хаяг (анхдагч нь production домэйн) |
 
 Шалгах: `https://<домэйн>/api/health` нь `{"ok":true}` буцаана.
 
