@@ -18,8 +18,11 @@ beforeEach(async () => {
   outsider = await login('out@example.com', { name: 'Номин' });
   subject = await createSubject('Өгөгдлийн бүтэц');
   other = await createSubject('Алгоритм');
-  // Анужин, Билгүүн нар энэ хичээлийг туслах хичээлээр сонгосон
+  // Анужин, Билгүүн болон өөр хоёр оюутан энэ хичээлийг туслах хичээлээр сонгосон (4 туслагч: 2 баталгаажуулалт)
   for (const h of [helper1, helper2]) await as(h).put('/api/users/me/subjects', { subjectIds: [subject] });
+  for (const e of ['h4@example.com', 'h5@example.com']) {
+    await as(await login(e, { name: 'Туслагч' })).put('/api/users/me/subjects', { subjectIds: [subject] });
+  }
 });
 after(() => { setHintProvider(null); return pool.end(); });
 
@@ -149,7 +152,7 @@ test('баталгаажуулалт: 2 туслагч зөвшөөрвөл "Б�
   const a = await answer(outsider, q);
   const r1 = await as(helper1).put(`/api/answers/${a}/verification`);
   assert.equal(r1.status, 200);
-  assert.deepEqual(r1.body, { verifyCount: 1, isVerified: false, verifiedByMe: true });
+  assert.deepEqual(r1.body, { verifyCount: 1, verifyThreshold: 2, isVerified: false, verifiedByMe: true });
   assert.equal((await as(helper1).put(`/api/answers/${a}/verification`)).status, 409);
 
   const r2 = await as(helper2).put(`/api/answers/${a}/verification`);
@@ -164,7 +167,7 @@ test('баталгаажуулалт: 2 туслагч зөвшөөрвөл "Б�
   assert.ok(!d.body.question.answers[0].isAccepted);
 
   const un = await as(helper2).delete(`/api/answers/${a}/verification`);
-  assert.deepEqual(un.body, { verifyCount: 1, isVerified: false, verifiedByMe: false });
+  assert.deepEqual(un.body, { verifyCount: 1, verifyThreshold: 2, isVerified: false, verifiedByMe: false });
 });
 
 // --------------------------------------------------------------- Сорил
@@ -266,30 +269,42 @@ test('ахиц: эхний оролдлогоор хувь тооцож, сүү�
   assert.equal(asOther.attempted, 0);
 });
 
-test('хичээлийн алдаа ихтэй сорил: 5-аас доош оролдлоготойг харуулахгүй, нэр задлахгүй', async () => {
+test('хичээлийн алдаа ихтэй сорил: 3-аас доош оролдлоготойг харуулахгүй, нэр задлахгүй', async () => {
   const t = (await as(asker).post(`/api/subjects/${subject}/topics`, { name: 'Рекурс' })).body.topic;
   const { a } = await verifiedAnswer({ topicId: t.id });
   const id = await createQuiz(asker, a);
   const options = (await as(outsider).get(`/api/quizzes/${id}`)).body.quiz.options;
 
   const solvers = [];
-  for (let i = 0; i < 5; i += 1) solvers.push(await login(`s${i}@example.com`, { name: `Оюутан ${i}` }));
-  // 4 оролдлого: жагсаалтад орохгүй
-  for (let i = 0; i < 4; i += 1) {
-    await as(solvers[i]).post(`/api/quizzes/${id}/attempts`, { optionId: i < 3 ? options[1].id : options[0].id });
-  }
+  for (let i = 0; i < 3; i += 1) solvers.push(await login(`s${i}@example.com`, { name: `Оюутан ${i}` }));
+  // 2 оролдлого (хоёулаа буруу): жагсаалтад орохгүй
+  for (let i = 0; i < 2; i += 1) await as(solvers[i]).post(`/api/quizzes/${id}/attempts`, { optionId: options[1].id });
   assert.equal((await as(outsider).get(`/api/subjects/${subject}/hard-quizzes`)).body.quizzes.length, 0);
 
-  // 5 дахь оролдлого, мөн нэг оюутны давтан оролдлого (тоонд орохгүй)
-  await as(solvers[4]).post(`/api/quizzes/${id}/attempts`, { optionId: options[0].id });
+  // 3 дахь оролдлого (зөв), мөн нэг оюутны давтан оролдлого (тоонд орохгүй)
+  await as(solvers[2]).post(`/api/quizzes/${id}/attempts`, { optionId: options[0].id });
   await as(solvers[0]).post(`/api/quizzes/${id}/attempts`, { optionId: options[0].id });
   const hard = (await as(outsider).get(`/api/subjects/${subject}/hard-quizzes`)).body;
-  assert.equal(hard.minAttempts, 5);
+  assert.equal(hard.minAttempts, 3);
   assert.equal(hard.quizzes.length, 1);
-  assert.equal(hard.quizzes[0].attempts, 5);
-  assert.equal(hard.quizzes[0].wrongRate, 60);
+  assert.equal(hard.quizzes[0].attempts, 3);
+  assert.equal(hard.quizzes[0].wrongRate, 67);
   assert.equal(hard.quizzes[0].topicName, 'Рекурс');
   assert.ok(!JSON.stringify(hard).includes('Оюутан'));
+});
+
+test('туслагч цөөн хичээлд нэг баталгаажуулалт хангалттай', async () => {
+  // "Алгоритм" хичээлд ганц туслагч (Билгүүн)
+  await as(helper2).put('/api/users/me/subjects', { subjectIds: [subject, other] });
+  const q = await askQuestion(asker, other);
+  const a = await answer(outsider, q);
+  const r = await as(helper2).put(`/api/answers/${a}/verification`);
+  assert.deepEqual(r.body, { verifyCount: 1, verifyThreshold: 1, isVerified: true, verifiedByMe: true });
+  const d = (await as(asker).get(`/api/questions/${q}`)).body.question.answers[0];
+  assert.equal(d.isVerified, true);
+  assert.equal(d.verifyThreshold, 1);
+  assert.equal((await as(asker).get(`/api/quizzes/source/${a}`)).body.source.isVerified, true);
+  assert.equal((await as(outsider).get('/api/notifications')).body.notifications[0].type, 'verified');
 });
 
 // ------------------------------------------------------------- UX засварууд
@@ -299,7 +314,7 @@ test('асуулт нийтлэхэд хэдэн туслагчид мэдэгд
     title: 'Queue-г хоёр stack-аар хэрэгжүүлэх', body: 'Аль stack-аас хэзээ хуулахыг ойлгохгүй байна', subjectId: subject,
   });
   assert.equal(res.status, 201);
-  assert.equal(res.body.notified, 2);
+  assert.equal(res.body.notified, 4);
   const none = await as(asker).post('/api/questions', {
     title: 'Графын богино зам', body: 'Dijkstra алгоритмын санааг ойлгохгүй байна', subjectId: other,
   });

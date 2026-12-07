@@ -1,4 +1,5 @@
 import { query } from '../../db.js';
+import { helperCountSql } from '../../lib/learning.js';
 
 // ------------------------------------------------------------------ Асуулт
 
@@ -49,6 +50,7 @@ export async function getAnswers(questionId, viewerId, { includeHidden }) {
               WHERE a2.author_id = a.author_id AND q2.subject_id = q.subject_id
                 AND NOT q2.is_hidden AND NOT a2.is_hidden) AS author_accepted_in_subject,
             (SELECT COUNT(*)::int FROM answer_verifications av WHERE av.answer_id = a.id) AS verify_count,
+            ${helperCountSql('q.subject_id')} AS subject_helpers,
             EXISTS (SELECT 1 FROM answer_verifications av WHERE av.answer_id = a.id AND av.user_id = $2) AS verified_by_me,
             EXISTS (SELECT 1 FROM user_subjects us WHERE us.user_id = $2 AND us.subject_id = q.subject_id) AS viewer_is_helper,
             (SELECT COUNT(*)::int FROM quiz_questions qq WHERE qq.source_answer_id = a.id AND NOT qq.is_hidden) AS quiz_count

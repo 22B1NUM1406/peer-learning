@@ -108,7 +108,7 @@ function EditProfile({ user, onSaved }) {
   const [adding, setAdding] = useState(false);
   const { refresh } = useAuth();
   const { toast } = useFeedback();
-  const [form, setForm] = useState({ name: user.name, faculty: user.faculty ?? '', year: user.year ?? '', notifyNewQuestions: user.notifyNewQuestions ?? true });
+  const [form, setForm] = useState({ name: user.name, faculty: user.faculty ?? '', year: user.year ?? '', notifyNewQuestions: user.notifyNewQuestions ?? true, notifyEmail: user.notifyEmail ?? true });
   const [helpIds, setHelpIds] = useState(user.helpSubjects.map((s) => s.id));
   const [error, setError] = useState(null);
 
@@ -190,6 +190,13 @@ function EditProfile({ user, onSaved }) {
         <span>
           <strong>Туслах хичээлд минь шинэ асуулт ирэхэд мэдэгдэх</strong>
           <small className="muted block">Зөвхөн дээр сонгосон хичээлүүдийн асуулт. Унтраавал шинэ асуултын мэдэгдэл ирэхгүй.</small>
+        </span>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={form.notifyEmail} onChange={(e) => setForm({ ...form, notifyEmail: e.target.checked })} />
+        <span>
+          <strong>Сайтад ороогүй үед мэдэгдлийг имэйлээр авах</strong>
+          <small className="muted block">Уншаагүй мэдэгдлүүдийг нэгтгэн, цагт нэгээс олонгүй имэйл илгээнэ.</small>
         </span>
       </label>
       <ErrorText error={error} />

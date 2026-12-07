@@ -6,7 +6,6 @@ import { useApi } from '../lib/hooks.js';
 import { useFeedback } from '../lib/feedback.jsx';
 import RichText from '../components/RichText.jsx';
 import { ErrorText, Loading } from '../components/ui.jsx';
-import { MIN_ATTEMPTS_FOR_STATS } from '../lib/learning.js';
 
 // 2-р шат: сорил бөглөх. Хариулсны дараа зөв хариулт, тайлбар, эх асуулт харагдана (сэргээн санах замаар суралцах).
 export default function QuizPage() {
@@ -165,7 +164,7 @@ export function QuizRunner({ id, practice }) {
           <span>{z.stats.attempts} оюутан бөглөсөн</span>
           {z.stats.wrongRate !== null
             ? <span>{z.stats.wrongRate}% нь эхний удаад алдсан</span>
-            : <span>Алдааны хувь {MIN_ATTEMPTS_FOR_STATS}-аас дээш оролдлогын дараа гарна</span>}
+            : <span>Алдааны хувь {z.stats.minAttempts} оюутан бөглөсний дараа гарна</span>}
           {z.author && <span>Зохиосон: <Link to={`/users/${z.author.id}`}>{z.author.name}</Link></span>}
           {z.isMine && <button className="link-btn danger" onClick={remove}><Trash2 size={13} />Устгах</button>}
         </div>

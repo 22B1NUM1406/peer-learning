@@ -31,6 +31,7 @@ export async function updateMe(req, res) {
     }
   }
   if (has('notifyNewQuestions')) changes.notifyNewQuestions = optionalBoolean(b.notifyNewQuestions, 'notifyNewQuestions');
+  if (has('notifyEmail')) changes.notifyEmail = optionalBoolean(b.notifyEmail, 'notifyEmail');
   if (!Object.keys(changes).length) throw badRequest('Өөрчлөх талбар алга');
   res.json({ user: await service.updateProfile(req.user.id, changes) });
 }

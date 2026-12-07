@@ -6,7 +6,7 @@ import { requireTopicOfSubject } from '../subjects/subjects.service.js';
 import { notify, notifyFollowers, notifySubjectHelpers, markReadForQuestion } from '../messages/messages.service.js';
 import { revokeAnswerPoints } from '../rating/rating.service.js';
 import { generateHint } from '../../lib/ai.js';
-import { VERIFY_THRESHOLD } from '../../lib/learning.js';
+import { verifyThresholdFor } from '../../lib/learning.js';
 import * as repo from './qa.repo.js';
 
 // Q&A модуль: асуулт, хариулт, сэтгэгдэл, нэр нууцлах (FR-05–FR-10, FR-14, FR-20)
@@ -93,7 +93,9 @@ export async function getQuestion(id, viewer) {
       // FR-32: хариулагчийн тухайн хичээлд "тусалсан" хариултын тоо (туршлага)
       authorAcceptedInSubject: a.author_accepted_in_subject,
       verifyCount: a.verify_count,
-      isVerified: a.verify_count >= VERIFY_THRESHOLD,
+      // Туслагч цөөн хичээлд 1, бусад хичээлд 2 баталгаажуулалт (lib/learning.js)
+      verifyThreshold: verifyThresholdFor(a.subject_helpers),
+      isVerified: a.verify_count >= verifyThresholdFor(a.subject_helpers),
       verifiedByMe: a.verified_by_me,
       quizCount: a.quiz_count,
       // Тухайн хичээлийн туслагч л баталгаажуулна; өөрийн хариулт, өөрийн асуултын хариултыг биш

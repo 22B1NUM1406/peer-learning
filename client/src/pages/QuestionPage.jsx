@@ -14,7 +14,6 @@ import RichText from '../components/RichText.jsx';
 import MarkdownEditor from '../components/MarkdownEditor.jsx';
 import ReportButton from '../components/ReportButton.jsx';
 import SuggestedHelpers from '../components/SuggestedHelpers.jsx';
-import { VERIFY_THRESHOLD } from '../lib/learning.js';
 
 // P4: Асуултын дэлгэрэнгүй (FR-08–FR-12, FR-14, FR-15, FR-32–FR-34)
 export default function QuestionPage() {
@@ -263,12 +262,12 @@ function Answer({ a, question, run, confirm }) {
                 <button className={`verify-btn ${a.verifiedByMe ? 'on' : ''}`} onClick={toggleVerify} aria-pressed={a.verifiedByMe}
                   title="Та энэ хичээлийн туслагч. Хариулт зөв бол баталгаажуулна уу">
                   <ShieldCheck size={14} />{a.verifiedByMe ? 'Баталгаажуулсан' : 'Зөв гэж баталгаажуулах'}
-                  {!a.isVerified && <span className="verify-count">{a.verifyCount}/{VERIFY_THRESHOLD}</span>}
+                  {!a.isVerified && <span className="verify-count">{a.verifyCount}/{a.verifyThreshold}</span>}
                 </button>
               )}
               {a.canVerify && !a.verifiedByMe && <InfoTip label="Баталгаажуулах гэж юу вэ"><VerifyExplain /></InfoTip>}
               {!a.canVerify && !a.isVerified && a.verifyCount > 0 && (
-                <span className="muted small"><ShieldCheck size={13} /> {a.verifyCount}/{VERIFY_THRESHOLD} баталгаажуулалт</span>
+                <span className="muted small"><ShieldCheck size={13} /> {a.verifyCount}/{a.verifyThreshold} баталгаажуулалт</span>
               )}
               {user && a.isVerified && (
                 <Link to={`/quizzes/new?answer=${a.id}`} className="link-btn" title="Энэ баталгаажсан тайлбараас сорилын асуулт зохионо">
@@ -315,7 +314,8 @@ function VerifyExplain() {
   return (
     <>
       <strong>“Тусалсан”</strong>-ыг асуусан оюутан тэмдэглэдэг: хариулт өөрт нь тусалсан гэсэн үг.{' '}
-      <strong>“Баталгаажсан”</strong> гэдэг нь энэ хичээлийн {VERIFY_THRESHOLD} туслагч хариултыг зөв гэж үнэлсэн.
+      <strong>“Баталгаажсан”</strong> гэдэг нь энэ хичээлийн туслагч хариултыг зөв гэж үнэлсэн: туслагч цөөн (4-өөс бага)
+      хичээлд нэг, бусад хичээлд хоёр туслагчийн үнэлгээ хэрэгтэй.
       Зөвхөн баталгаажсан хариултаас сорил зохионо.
     </>
   );

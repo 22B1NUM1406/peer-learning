@@ -1,4 +1,5 @@
 import { query } from '../../db.js';
+import { helperCountSql } from '../../lib/learning.js';
 
 // Сорилын модуль: баталгаажсан хариултаас зохиосон сорил, оролдлого, үнэлгээ, ахиц.
 // Хүндрэлийн статистикт оюутан бүрийн ЭХНИЙ оролдлогыг л тооцно: дахин бодож зөв хариулсан нь
@@ -10,7 +11,8 @@ export async function findSource(answerId) {
     `SELECT a.id AS answer_id, a.body AS answer_body, a.is_hidden AS answer_hidden,
             q.id AS question_id, q.title AS question_title, q.is_hidden AS question_hidden,
             q.subject_id, s.name AS subject_name, q.topic_id, t.name AS topic_name,
-            (SELECT COUNT(*)::int FROM answer_verifications av WHERE av.answer_id = a.id) AS verify_count
+            (SELECT COUNT(*)::int FROM answer_verifications av WHERE av.answer_id = a.id) AS verify_count,
+            ${helperCountSql('q.subject_id')} AS subject_helpers
        FROM answers a
        JOIN questions q ON q.id = a.question_id
        JOIN subjects s ON s.id = q.subject_id

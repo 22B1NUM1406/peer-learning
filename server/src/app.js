@@ -21,6 +21,7 @@ import { reportRoutes, adminModerationRoutes } from './modules/moderation/modera
 import { messageRoutes } from './modules/messages/messages.routes.js';
 import { quizRoutes } from './modules/quiz/quiz.routes.js';
 import { publicRoutes } from './modules/public.routes.js';
+import { injectPreview, previewFor } from './lib/preview.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIST = path.resolve(__dirname, '../../client/dist');
@@ -106,8 +107,12 @@ export function createApp() {
   if (fs.existsSync(CLIENT_DIST)) {
     app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }));
     // React Router-ийн бүх хуудсанд (/questions/5 гэх мэт) index.html өгнө
-    app.get('/{*splat}', (req, res) => {
-      res.sendFile(path.join(CLIENT_DIST, 'index.html'));
+    // Асуулт, хичээлийн хуудсанд хуваалцах урьдчилсан харагдацын мета таг оруулна (lib/preview.js)
+    const indexHtml = fs.readFileSync(path.join(CLIENT_DIST, 'index.html'), 'utf8');
+    app.get('/{*splat}', async (req, res, next) => {
+      try {
+        res.type('html').set('Cache-Control', 'no-cache').send(injectPreview(indexHtml, await previewFor(req.path)));
+      } catch (err) { next(err); }
     });
   }
 

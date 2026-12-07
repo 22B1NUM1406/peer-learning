@@ -2,7 +2,7 @@ import { withTransaction } from '../../db.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { findAnswer } from '../qa/qa.repo.js';
 import { notify, notifyOnce } from '../messages/messages.service.js';
-import { VERIFY_THRESHOLD } from '../../lib/learning.js';
+import { helperCountSql, verifyThresholdFor } from '../../lib/learning.js';
 import * as repo from './rating.repo.js';
 
 // Оноо (FR-24). Нэг "тустай" үнэлгээ 2 оноо, "тусалсан" тэмдэглэгээ 10 оноо.
@@ -86,7 +86,7 @@ export async function revokeAnswerPoints(db, answer) {
 
 // ------------------------------------------------ Туслагчдын баталгаажуулалт
 // "Тусалсан" нь асуусан оюутанд тусалсныг, "Баталгаажсан" нь зөв болохыг илэрхийлнэ. Зөв эсэхийг
-// тухайн хичээлийг туслах хичээлээр сонгосон оюутнууд үнэлнэ. VERIFY_THRESHOLD-оос доошгүй үнэлгээтэй
+// тухайн хичээлийг туслах хичээлээр сонгосон оюутнууд үнэлнэ. verifyThresholdFor()-ийн босгоос доошгүй үнэлгээтэй
 // хариулт баталгаажна. Зөвхөн баталгаажсан хариултаас сорил зохионо.
 
 export async function verify(user, answerId) {
@@ -97,15 +97,16 @@ export async function verify(user, answerId) {
     if (a.question_author_id === user.id) {
       throw forbidden('Асуусан оюутан “Тусалсан” гэж тэмдэглэнэ. Зөв эсэхийг тухайн хичээлийн туслагчид баталгаажуулна');
     }
-    const { rows } = await db.query('SELECT subject_id FROM questions WHERE id = $1', [a.question_id]);
+    const { rows } = await db.query(`SELECT q.subject_id, ${helperCountSql('q.subject_id')} AS helpers FROM questions q WHERE q.id = $1`, [a.question_id]);
+    const threshold = verifyThresholdFor(rows[0].helpers);
     if (!(await repo.isSubjectHelper(db, user.id, rows[0].subject_id))) {
       throw forbidden('Энэ хичээлийг туслах хичээлээр сонгосон оюутан баталгаажуулна');
     }
     if (!(await repo.insertVerification(db, user.id, answerId))) throw conflict('Та энэ хариултыг аль хэдийн баталгаажуулсан');
     const count = await repo.countVerifications(db, answerId);
     // Босгод яг хүрэх үед нэг удаа хариулагчид мэдэгдэнэ
-    if (count === VERIFY_THRESHOLD) await notify({ userId: a.author_id, type: 'verified', questionId: a.question_id }, db);
-    return { verifyCount: count, isVerified: count >= VERIFY_THRESHOLD, verifiedByMe: true };
+    if (count === threshold) await notify({ userId: a.author_id, type: 'verified', questionId: a.question_id }, db);
+    return { verifyCount: count, verifyThreshold: threshold, isVerified: count >= threshold, verifiedByMe: true };
   });
 }
 
@@ -115,6 +116,8 @@ export async function unverify(user, answerId) {
     if (!a) throw notFound('Хариулт олдсонгүй');
     if (!(await repo.deleteVerification(db, user.id, answerId))) throw notFound('Баталгаажуулалт олдсонгүй');
     const count = await repo.countVerifications(db, answerId);
-    return { verifyCount: count, isVerified: count >= VERIFY_THRESHOLD, verifiedByMe: false };
+    const { rows } = await db.query(`SELECT ${helperCountSql('q.subject_id')} AS helpers FROM questions q WHERE q.id = $1`, [a.question_id]);
+    const threshold = verifyThresholdFor(rows[0].helpers);
+    return { verifyCount: count, verifyThreshold: threshold, isVerified: count >= threshold, verifiedByMe: false };
   });
 }

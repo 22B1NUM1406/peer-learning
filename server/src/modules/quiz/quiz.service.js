@@ -1,7 +1,7 @@
 import { withTransaction } from '../../db.js';
 import { badRequest, forbidden, notFound } from '../../lib/errors.js';
 import { authorFor } from '../../lib/authors.js';
-import { MIN_ATTEMPTS_FOR_STATS, VERIFY_THRESHOLD } from '../../lib/learning.js';
+import { MIN_ATTEMPTS_FOR_STATS, verifyThresholdFor } from '../../lib/learning.js';
 import { findSubjectById } from '../subjects/subjects.repo.js';
 import { notify } from '../messages/messages.service.js';
 import * as repo from './quiz.repo.js';
@@ -21,14 +21,15 @@ export async function getSource(user, answerId) {
     subject: { id: s.subject_id, name: s.subject_name },
     topic: s.topic_id ? { id: s.topic_id, name: s.topic_name } : null,
     verifyCount: s.verify_count,
-    isVerified: s.verify_count >= VERIFY_THRESHOLD,
+    verifyThreshold: verifyThresholdFor(s.subject_helpers),
+    isVerified: s.verify_count >= verifyThresholdFor(s.subject_helpers),
   };
 }
 
 export async function createQuiz(user, { sourceAnswerId, prompt, options, correctIndex, explanation }) {
   const source = await repo.findSource(sourceAnswerId);
   if (!source || source.answer_hidden || source.question_hidden) throw notFound('Эх хариулт олдсонгүй');
-  if (source.verify_count < VERIFY_THRESHOLD) {
+  if (source.verify_count < verifyThresholdFor(source.subject_helpers)) {
     throw badRequest('Сорилыг зөвхөн баталгаажсан хариултаас зохионо');
   }
   const id = await withTransaction(async (db) => {
@@ -101,6 +102,7 @@ export async function getQuiz(id, viewer) {
       attempts: stats.attempts,
       // Цөөн оролдлогоос хувь гаргахгүй
       wrongRate: stats.attempts >= MIN_ATTEMPTS_FOR_STATS ? Math.round((100 * stats.wrong) / stats.attempts) : null,
+      minAttempts: MIN_ATTEMPTS_FOR_STATS,
       helpful: stats.helpful,
       notHelpful: stats.notHelpful,
     },

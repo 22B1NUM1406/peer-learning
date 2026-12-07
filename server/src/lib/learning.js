@@ -4,6 +4,16 @@
 // Асуусан оюутан тухайн сэдвийг хамгийн бага мэддэг тул зөв эсэхийг батлах эрхгүй ("тусалсан"-аас тусдаа).
 export const VERIFY_THRESHOLD = 2;
 
+// Туслагч цөөн хичээлд 2 баталгаажуулалт хэзээ ч цуглахгүй, мөчлөг сорилын шатанд хүрэхгүй.
+// Хариулагч, асуугчийг хассаны дараа баталгаажуулах хүн 2-оос цөөн үлдэж болох тул
+// үүнээс цөөн туслагчтай хичээлд нэг баталгаажуулалт хангалттай.
+export const SMALL_SUBJECT_HELPERS = 4;
+export const verifyThresholdFor = (helperCount) => (helperCount >= SMALL_SUBJECT_HELPERS ? VERIFY_THRESHOLD : 1);
+
+// Хичээлийн туслагчдын тоо (SQL-ийн дэд асуулга): subjectExpr нь хичээлийн id-г өгөх илэрхийлэл
+export const helperCountSql = (subjectExpr) =>
+  `(SELECT COUNT(*)::int FROM user_subjects us_h WHERE us_h.subject_id = ${subjectExpr})`;
+
 // Хичээлийн "алдаа ихтэй асуулт" жагсаалтад орохын тулд хамгийн багадаа хэдэн оюутан оролдсон байх вэ.
-// Цөөн оролдлогоос (жишээ нь 1-ээс 1 алдсан = 100%) буруу дүгнэлт гаргахаас сэргийлнэ.
-export const MIN_ATTEMPTS_FOR_STATS = 5;
+// 1 оролдлогоос (1-ээс 1 алдсан = 100%) дүгнэхээс сэргийлнэ. Анги жижиг (10–20 оюутан) тул 3 гэж тогтоов.
+export const MIN_ATTEMPTS_FOR_STATS = 3;

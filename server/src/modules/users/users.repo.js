@@ -3,7 +3,7 @@ import { query, withTransaction } from '../../db.js';
 export async function findProfile(id) {
   const { rows } = await query(
     `SELECT u.id, u.name, u.faculty, u.year, u.reputation, u.role, u.status, u.created_at AS "createdAt",
-            u.notify_new_questions AS "notifyNewQuestions",
+            u.notify_new_questions AS "notifyNewQuestions", u.notify_email AS "notifyEmail",
             (SELECT COUNT(*)::int FROM votes v JOIN answers a ON a.id = v.answer_id
               WHERE a.author_id = u.id AND NOT a.is_hidden) AS "votesReceived",
             (SELECT COUNT(DISTINCT q.author_id)::int FROM questions q JOIN answers a ON a.id = q.accepted_answer_id
@@ -58,7 +58,7 @@ export async function listAnswersByUser(userId) {
   return rows;
 }
 
-const PROFILE_COLUMNS = { name: 'name', faculty: 'faculty', year: 'year', notifyNewQuestions: 'notify_new_questions' };
+const PROFILE_COLUMNS = { name: 'name', faculty: 'faculty', year: 'year', notifyNewQuestions: 'notify_new_questions', notifyEmail: 'notify_email' };
 
 // changes-д байгаа талбарыг л шинэчилнэ (баганын нэрийг дээрх жагсаалтаас авдаг тул SQL injection-гүй)
 export async function updateProfile(id, changes) {
@@ -67,7 +67,7 @@ export async function updateProfile(id, changes) {
   const { rows } = await query(
     `UPDATE users SET ${sets.length ? sets.join(', ') : 'name = name'}
       WHERE id = $1
-     RETURNING id, name, faculty, year, reputation, role, notify_new_questions AS "notifyNewQuestions"`,
+     RETURNING id, name, faculty, year, reputation, role, notify_new_questions AS "notifyNewQuestions", notify_email AS "notifyEmail"`,
     [id, ...keys.map((k) => changes[k])],
   );
   return rows[0];
