@@ -352,3 +352,10 @@ test('давтлагын багц: бодоогүй нь эхэнд, өөрий�
   assert.deepEqual(review, [ids[1]]);
   assert.equal((await as(outsider).get('/api/quizzes/practice?mode=x')).status, 400);
 });
+
+test('сүүлийн сэжүүрийн хүсэлтэд шийдлийг дуусгахгүй байх заавар нэмэгдэнэ', async () => {
+  const { buildHintPrompt } = await import('../src/lib/ai.js');
+  const base = { subject: 'С', topic: null, title: 'т', body: 'б', attempt: 'о', previousHints: [], maxHints: 3 };
+  assert.doesNotMatch(buildHintPrompt({ ...base, hintNumber: 2 }), /сүүлийн сэжүүр/);
+  assert.match(buildHintPrompt({ ...base, hintNumber: 3 }), /сүүлийн сэжүүр: шийдлийг бүү дуусга/);
+});
