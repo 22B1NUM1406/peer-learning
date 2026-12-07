@@ -29,9 +29,9 @@ test('асуултын урьдчилсан харагдац: гарчиг, хи
 test('нуусан асуулт, байхгүй зам, бусад хуудсанд ерөнхий мэдээлэл', async () => {
   await pool.query('UPDATE questions SET is_hidden = TRUE WHERE id = $1', [q]);
   const hidden = await previewFor(`/questions/${q}`);
-  assert.equal(hidden.title, 'Харилцан суралцахуйг дэмжих систем');
-  assert.equal((await previewFor('/questions/999999')).title, 'Харилцан суралцахуйг дэмжих систем');
-  assert.equal((await previewFor('/profile')).title, 'Харилцан суралцахуйг дэмжих систем');
+  assert.equal(hidden.title, 'Хамтын идэвхтэй суралцахуйн систем');
+  assert.equal((await previewFor('/questions/999999')).title, 'Хамтын идэвхтэй суралцахуйн систем');
+  assert.equal((await previewFor('/profile')).title, 'Хамтын идэвхтэй суралцахуйн систем');
   assert.match((await previewFor(`/subjects/${subject}`)).description, /Өгөгдлийн бүтэц хичээлийн 0 асуулт/);
 });
 

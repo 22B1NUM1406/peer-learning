@@ -32,7 +32,7 @@ export function buildDigest({ userId, name, items, appUrl }) {
   const html = `<p>Сайн байна уу, ${escape(name)}!</p><ul>${lines.map((l) =>
     `<li>${escape(l.label)}: <a href="${escape(l.url)}">${escape(l.title)}</a></li>`).join('')}</ul>`
     + `<p style="color:#667085;font-size:13px">Имэйл мэдэгдлийг <a href="${escape(settingsUrl)}">профайлын тохиргооноос</a> унтраана.</p>`;
-  return { subject: `Харилцан суралцахуй: ${subject}`, text, html };
+  return { subject: `Хамтын идэвхтэй суралцахуй: ${subject}`, text, html };
 }
 
 async function resendSender({ to, subject, text, html }) {

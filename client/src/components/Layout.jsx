@@ -72,7 +72,7 @@ function MemberLayout() {
       <aside className="sidebar" aria-label="Үндсэн цэс">
         <Link to="/" className="brand" aria-label="Нүүр хуудас">
           <span className="brand-mark"><GraduationCap size={18} /></span>
-          <span className="brand-text">Харилцан суралцах<small>МУИС-ийн оюутнуудад</small></span>
+          <span className="brand-text">Хамтын идэвхтэй суралцахуй<small>МУИС-ийн оюутнуудад</small></span>
         </Link>
 
         <Link to="/questions/new" className="btn btn-primary side-ask" aria-label="Асуулт асуух">
@@ -184,7 +184,7 @@ function GuestLayout() {
       <aside className="sidebar" aria-label="Үндсэн цэс">
         <Link to="/" className="brand" aria-label="Нүүр хуудас">
           <span className="brand-mark"><GraduationCap size={18} /></span>
-          <span className="brand-text">Харилцан суралцах<small>МУИС-ийн оюутнуудад</small></span>
+          <span className="brand-text">Хамтын идэвхтэй суралцахуй<small>МУИС-ийн оюутнуудад</small></span>
         </Link>
         <Link to={loginPath(location, 'register')} className="btn btn-primary side-ask">
           <User size={17} /><span className="side-label">Бүртгүүлэх</span>
