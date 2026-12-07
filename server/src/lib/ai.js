@@ -52,7 +52,16 @@ async function anthropicProvider({ system, prompt }) {
     res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: AI_MODEL, max_tokens: 500, system, messages: [{ role: 'user', content: prompt }] }),
+      // Haiku 5.5 зэрэг шинэ загвар анхдагчаар бодох (adaptive thinking) горимд ажилладаг бөгөөд бодох токен
+      // max_tokens-д тооцогддог. Хязгаар бага бол бодоод л зогсож, текст гарахгүй. Тиймээс хязгаарыг
+      // өргөн тавьж, бодох хэмжээг бага (effort: low) болгоно. Сэжүүрийн уртыг заавар (120 үг) хязгаарлана.
+      body: JSON.stringify({
+        model: AI_MODEL,
+        max_tokens: 4000,
+        output_config: { effort: 'low' },
+        system,
+        messages: [{ role: 'user', content: prompt }],
+      }),
       signal: AbortSignal.timeout(30000),
     });
   } catch {
@@ -64,7 +73,10 @@ async function anthropicProvider({ system, prompt }) {
   }
   const data = await res.json();
   const text = (data.content ?? []).filter((c) => c.type === 'text').map((c) => c.text).join('\n').trim();
-  if (!text) throw new AppError(503, 'AI_UNAVAILABLE', 'Сэжүүр хоосон ирлээ. Дахин оролдоно уу');
+  if (!text) {
+    console.error('AI API текстгүй хариу:', data.stop_reason, JSON.stringify(data.usage ?? {}));
+    throw new AppError(503, 'AI_UNAVAILABLE', 'Сэжүүр хоосон ирлээ. Дахин оролдоно уу');
+  }
   return { text, model: data.model ?? AI_MODEL };
 }
 
