@@ -8,8 +8,8 @@ import { useFeedback } from '../lib/feedback.jsx';
 import { ShieldCheck, UserX } from 'lucide-react';
 
 // P10: Админ — мэдээллүүд (FR-16) ба түдгэлзүүлэх (FR-18)
-const TYPE = { question: 'Асуулт', answer: 'Хариулт', comment: 'Сэтгэгдэл', resource: 'Материал', message: 'Мессеж' };
-const HIDEABLE = ['question', 'answer', 'resource'];
+const TYPE = { question: 'Асуулт', answer: 'Хариулт', comment: 'Сэтгэгдэл', resource: 'Материал', message: 'Мессеж', quiz: 'Сорил' };
+const HIDEABLE = ['question', 'answer', 'resource', 'quiz'];
 
 export default function AdminReportsPage() {
   const [tab, setTab] = useState('open');
@@ -65,6 +65,7 @@ function Reports({ status }) {
                   <div className="clamp">{r.preview ?? <em className="muted">устгагдсан</em>}</div>
                   {r.questionId && <Link to={`/questions/${r.questionId}`} className="small">Асуулт руу очих</Link>}
                   {r.subjectId && <Link to={`/subjects/${r.subjectId}?tab=resources`} className="small">Материал руу очих</Link>}
+                  {r.quizId && <Link to={`/quizzes/${r.quizId}`} className="small">Сорил руу очих</Link>}
                 </td>
                 <td>{r.reason}</td>
                 <td>{r.reporterName}<div className="muted small">{timeAgo(r.createdAt)}</div></td>

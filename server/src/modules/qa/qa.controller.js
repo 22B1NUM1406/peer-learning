@@ -8,9 +8,8 @@ const ATTEMPT = { min: 10, max: 5000 };
 
 // topicId: undefined = өөрчлөхгүй, null/'' = арилгах, тоо = онооно
 const topicParam = (v) => (v === undefined ? undefined : v === null || v === '' ? null : requireId(v, 'Сэдэв'));
-// attempt: undefined = өөрчлөхгүй, хоосон = арилгах
-const attemptParam = (v) => (v === undefined ? undefined : v === null || (typeof v === 'string' && v.trim() === '') ? null
-  : requireString(v, 'Оролдлого', ATTEMPT));
+// FR-37: оролдлого заавал. Засахдаа undefined = өөрчлөхгүй; хоосон болгож арилгах боломжгүй.
+const attemptParam = (v) => (v === undefined ? undefined : requireString(v, 'Оролдлого', ATTEMPT));
 
 export async function createQuestion(req, res) {
   const b = req.body ?? {};
@@ -20,7 +19,8 @@ export async function createQuestion(req, res) {
     subjectId: requireId(b.subjectId, 'Хичээл'),
     isAnonymous: optionalBoolean(b.isAnonymous, 'isAnonymous') ?? false,
     topicId: topicParam(b.topicId) ?? null,
-    attempt: attemptParam(b.attempt) ?? null,
+    attempt: requireString(b.attempt, 'Оролдлого', ATTEMPT),
+    attemptPublic: optionalBoolean(b.attemptPublic, 'attemptPublic') ?? true,
   });
   res.status(201).json({ id, notified });
 }
@@ -37,6 +37,7 @@ export async function updateQuestion(req, res) {
     subjectId: optionalId(b.subjectId, 'Хичээл'),
     topicId: topicParam(b.topicId),
     attempt: attemptParam(b.attempt),
+    attemptPublic: optionalBoolean(b.attemptPublic, 'attemptPublic'),
   };
   if (Object.values(changes).every((v) => v === undefined)) throw badRequest('Өөрчлөх талбар алга');
   await service.updateQuestion(req.user, requireId(req.params.id), changes);

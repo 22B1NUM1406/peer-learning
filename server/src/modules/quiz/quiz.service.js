@@ -30,7 +30,7 @@ export async function createQuiz(user, { sourceAnswerId, prompt, options, correc
   const source = await repo.findSource(sourceAnswerId);
   if (!source || source.answer_hidden || source.question_hidden) throw notFound('Эх хариулт олдсонгүй');
   if (source.verify_count < verifyThresholdFor(source.subject_helpers)) {
-    throw badRequest('Сорилыг зөвхөн баталгаажсан хариултаас зохионо');
+    throw badRequest('Сорилыг зөвхөн туслагчид зөв гэж үнэлсэн хариултаас зохионо');
   }
   const id = await withTransaction(async (db) => {
     const quizId = await repo.createQuiz(db, { authorId: user.id, source, prompt, explanation, options, correctIndex });

@@ -93,14 +93,14 @@ export async function verify(user, answerId) {
   return withTransaction(async (db) => {
     const a = await findAnswer(answerId, db);
     if (!a || a.is_hidden || a.question_hidden) throw notFound('Хариулт олдсонгүй');
-    if (a.author_id === user.id) throw forbidden('Өөрийн хариултыг баталгаажуулах боломжгүй');
+    if (a.author_id === user.id) throw forbidden('Өөрийн хариултыг үнэлэх боломжгүй');
     if (a.question_author_id === user.id) {
       throw forbidden('Асуусан оюутан “Тусалсан” гэж тэмдэглэнэ. Зөв эсэхийг тухайн хичээлийн туслагчид баталгаажуулна');
     }
     const { rows } = await db.query(`SELECT q.subject_id, ${helperCountSql('q.subject_id')} AS helpers FROM questions q WHERE q.id = $1`, [a.question_id]);
     const threshold = verifyThresholdFor(rows[0].helpers);
     if (!(await repo.isSubjectHelper(db, user.id, rows[0].subject_id))) {
-      throw forbidden('Энэ хичээлийг туслах хичээлээр сонгосон оюутан баталгаажуулна');
+      throw forbidden('Энэ хичээлийг туслах хичээлээр сонгосон оюутан үнэлнэ');
     }
     if (!(await repo.insertVerification(db, user.id, answerId))) throw conflict('Та энэ хариултыг аль хэдийн баталгаажуулсан');
     const count = await repo.countVerifications(db, answerId);

@@ -68,6 +68,7 @@ export async function askQuestion(user, subjectId, extra = {}) {
     title: 'Холбоост жагсаалтыг хэрхэн эргүүлэх вэ',
     body: 'Pointer ашиглан жагсаалтыг эргүүлэх кодоо ойлгохгүй байна',
     subjectId,
+    attempt: 'Давталтаар эргүүлж үзсэн боловч заагчаа алдаад байна', // FR-37: оролдлого заавал
     ...extra,
   });
   if (res.status !== 201) throw new Error(`askQuestion: ${res.status} ${JSON.stringify(res.body)}`);

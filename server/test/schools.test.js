@@ -115,7 +115,7 @@ test('оюутан хичээл нэмнэ; шууд жагсаалтад орж
   assert.equal(res.body.subject.createdByName, 'Оюутан');
   const list = await as(student).get('/api/subjects');
   assert.ok(list.body.subjects.some((s) => s.name === 'Компьютерын сүлжээ'));
-  const q = await as(student).post('/api/questions', { title: 'Сүлжээний давхаргууд', body: 'OSI загварын давхаргуудыг ойлгохгүй байна', subjectId: res.body.subject.id });
+  const q = await as(student).post('/api/questions', { title: 'Сүлжээний давхаргууд', body: 'OSI загварын давхаргуудыг ойлгохгүй байна', subjectId: res.body.subject.id, attempt: 'Өөрөө бодож үзсэн боловч гацсан' });
   assert.equal(q.status, 201);
   // Админы жагсаалтад хэн нэмсэн нь харагдана
   const admins = await as(admin).get('/api/admin/subjects');

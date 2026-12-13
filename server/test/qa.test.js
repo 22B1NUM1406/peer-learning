@@ -29,7 +29,7 @@ test('асуултын оролтыг шалгана, идэвхгүй хичэ�
   const short = await as(bat).post('/api/questions', { title: 'Юу', body: 'Богино', subjectId: subject });
   assert.equal(short.status, 400);
   const inactive = await createSubject('Хуучин хичээл', false);
-  const res = await as(bat).post('/api/questions', { title: 'Энэ хичээлийн асуулт', body: 'Дэлгэрэнгүй тайлбар энд', subjectId: inactive });
+  const res = await as(bat).post('/api/questions', { title: 'Энэ хичээлийн асуулт', body: 'Дэлгэрэнгүй тайлбар энд', subjectId: inactive, attempt: 'Өөрөө бодож үзсэн боловч гацсан' });
   assert.equal(res.status, 400);
 });
 

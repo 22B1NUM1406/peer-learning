@@ -17,6 +17,8 @@ const TARGET_SQL = {
   comment: `SELECT author_id AS owner_id, FALSE AS is_hidden, NULL::int AS other_id FROM comments WHERE id = $1`,
   resource: `SELECT author_id AS owner_id, is_hidden, NULL::int AS other_id FROM resources WHERE id = $1`,
   message: `SELECT sender_id AS owner_id, FALSE AS is_hidden, receiver_id AS other_id FROM messages WHERE id = $1`,
+  quiz: `SELECT qq.author_id AS owner_id, (qq.is_hidden OR sq.is_hidden) AS is_hidden, NULL::int AS other_id
+           FROM quiz_questions qq JOIN questions sq ON sq.id = qq.source_question_id WHERE qq.id = $1`,
 };
 
 export async function findTarget(type, id) {
@@ -29,10 +31,11 @@ export async function listReports(status) {
   const { rows } = await query(
     `SELECT r.id, r.target_type AS "targetType", r.target_id AS "targetId", r.reason, r.status,
             r.created_at AS "createdAt", rep.id AS "reporterId", rep.name AS "reporterName",
-            COALESCE(q.title, LEFT(a.body, 200), LEFT(c.body, 200), rs.title, LEFT(m.body, 200)) AS preview,
-            COALESCE(q.author_id, a.author_id, c.author_id, rs.author_id, m.sender_id) AS "ownerId",
+            COALESCE(q.title, LEFT(a.body, 200), LEFT(c.body, 200), rs.title, LEFT(m.body, 200), LEFT(qz.prompt, 200)) AS preview,
+            COALESCE(q.author_id, a.author_id, c.author_id, rs.author_id, m.sender_id, qz.author_id) AS "ownerId",
             ow.name AS "ownerName", ow.status AS "ownerStatus",
-            COALESCE(q.is_hidden, a.is_hidden, rs.is_hidden, FALSE) AS "isHidden",
+            COALESCE(q.is_hidden, a.is_hidden, rs.is_hidden, qz.is_hidden, FALSE) AS "isHidden",
+            qz.id AS "quizId",
             COALESCE(q.id, a.question_id, c.question_id, ca.question_id) AS "questionId",
             rs.subject_id AS "subjectId",
             (SELECT COUNT(*)::int FROM reports r2
@@ -45,7 +48,8 @@ export async function listReports(status) {
        LEFT JOIN answers ca  ON ca.id = c.answer_id
        LEFT JOIN resources rs ON r.target_type = 'resource' AND rs.id = r.target_id
        LEFT JOIN messages m  ON r.target_type = 'message'  AND m.id = r.target_id
-       LEFT JOIN users ow ON ow.id = COALESCE(q.author_id, a.author_id, c.author_id, rs.author_id, m.sender_id)
+       LEFT JOIN quiz_questions qz ON r.target_type = 'quiz' AND qz.id = r.target_id
+       LEFT JOIN users ow ON ow.id = COALESCE(q.author_id, a.author_id, c.author_id, rs.author_id, m.sender_id, qz.author_id)
       WHERE r.status = $1
       ORDER BY r.created_at ${status === 'open' ? 'ASC' : 'DESC'}
       LIMIT 200`,
@@ -68,7 +72,7 @@ export async function resolveReports(targetType, targetId, status, adminId) {
   );
 }
 
-const HIDEABLE = { question: 'questions', answer: 'answers', resource: 'resources' };
+const HIDEABLE = { question: 'questions', answer: 'answers', resource: 'resources', quiz: 'quiz_questions' };
 
 export async function hideTarget(type, id, db = { query }) {
   await db.query(`UPDATE ${HIDEABLE[type]} SET is_hidden = TRUE WHERE id = $1`, [id]);

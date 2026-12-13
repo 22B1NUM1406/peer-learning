@@ -3,11 +3,11 @@ import { helperCountSql } from '../../lib/learning.js';
 
 // ------------------------------------------------------------------ Асуулт
 
-export async function createQuestion({ authorId, subjectId, title, body, isAnonymous, topicId, attempt }) {
+export async function createQuestion({ authorId, subjectId, title, body, isAnonymous, topicId, attempt, attemptPublic = true }) {
   const { rows } = await query(
-    `INSERT INTO questions (author_id, subject_id, title, body, is_anonymous, topic_id, attempt)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [authorId, subjectId, title, body, isAnonymous, topicId ?? null, attempt ?? null],
+    `INSERT INTO questions (author_id, subject_id, title, body, is_anonymous, topic_id, attempt, attempt_public)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [authorId, subjectId, title, body, isAnonymous, topicId ?? null, attempt ?? null, attemptPublic],
   );
   return rows[0].id;
 }
@@ -25,7 +25,7 @@ export async function findQuestion(id, db = { query }) {
 
 export async function getQuestion(id) {
   const { rows } = await query(
-    `SELECT q.id, q.title, q.body, q.attempt, q.is_anonymous, q.is_hidden, q.accepted_answer_id, q.created_at,
+    `SELECT q.id, q.title, q.body, q.attempt, q.attempt_public, q.is_anonymous, q.is_hidden, q.accepted_answer_id, q.created_at,
             q.author_id, u.name AS author_name, u.reputation AS author_reputation,
             s.id AS subject_id, s.name AS subject_name, t.id AS topic_id, t.name AS topic_name
        FROM questions q
@@ -80,15 +80,16 @@ export async function getComments(questionId) {
 }
 
 // topicId, attempt: undefined бол өөрчлөхгүй, null бол арилгана
-export async function updateQuestion(id, { title, body, subjectId, topicId, attempt }) {
+export async function updateQuestion(id, { title, body, subjectId, topicId, attempt, attemptPublic }) {
   await query(
     `UPDATE questions SET title = COALESCE($2, title), body = COALESCE($3, body),
             subject_id = COALESCE($4, subject_id),
             topic_id = CASE WHEN $5 THEN $6::int ELSE topic_id END,
-            attempt = CASE WHEN $7 THEN $8 ELSE attempt END
+            attempt = CASE WHEN $7 THEN $8 ELSE attempt END,
+            attempt_public = COALESCE($9, attempt_public)
       WHERE id = $1`,
     [id, title ?? null, body ?? null, subjectId ?? null,
-      topicId !== undefined, topicId ?? null, attempt !== undefined, attempt ?? null],
+      topicId !== undefined, topicId ?? null, attempt !== undefined, attempt ?? null, attemptPublic ?? null],
   );
 }
 

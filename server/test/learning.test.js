@@ -69,7 +69,7 @@ test('асуултад сэдэв оноож, сэдвээр шүүнэ; өөр 
   const t = (await as(asker).post(`/api/subjects/${subject}/topics`, { name: 'Рекурс' })).body.topic;
   const tOther = (await as(asker).post(`/api/subjects/${other}/topics`, { name: 'Граф' })).body.topic;
   const bad = await as(asker).post('/api/questions', {
-    title: 'Рекурсийн суурь нөхцөл', body: 'Суурь нөхцөлийг яаж олох вэ гэдгийг ойлгохгүй байна', subjectId: subject, topicId: tOther.id,
+    title: 'Рекурсийн суурь нөхцөл', body: 'Суурь нөхцөлийг яаж олох вэ гэдгийг ойлгохгүй байна', subjectId: subject, topicId: tOther.id, attempt: ATTEMPT,
   });
   assert.equal(bad.status, 400);
 
@@ -91,7 +91,9 @@ test('сэжүүр: оролдлогогүй бол 400, бусдад 403, ор�
   let seen = null;
   setHintProvider(async ({ system, prompt }) => { seen = { system, prompt }; return { text: 'Жагсаалт хоосон үед юу буцаах вэ?', model: 'stub' }; });
 
+  // Оролдлого заавал болохоос өмнө үүссэн асуулт: оролдлогогүй бол сэжүүр өгөхгүй
   const noAttempt = await askQuestion(asker, subject);
+  await pool.query('UPDATE questions SET attempt = NULL WHERE id = $1', [noAttempt]);
   assert.equal((await as(asker).post(`/api/questions/${noAttempt}/hints`)).status, 400);
 
   const q = await askQuestion(asker, subject, { attempt: ATTEMPT });
@@ -311,12 +313,12 @@ test('туслагч цөөн хичээлд нэг баталгаажуулал
 
 test('асуулт нийтлэхэд хэдэн туслагчид мэдэгдэл очсоныг буцаана', async () => {
   const res = await as(asker).post('/api/questions', {
-    title: 'Queue-г хоёр stack-аар хэрэгжүүлэх', body: 'Аль stack-аас хэзээ хуулахыг ойлгохгүй байна', subjectId: subject,
+    title: 'Queue-г хоёр stack-аар хэрэгжүүлэх', body: 'Аль stack-аас хэзээ хуулахыг ойлгохгүй байна', subjectId: subject, attempt: ATTEMPT,
   });
   assert.equal(res.status, 201);
   assert.equal(res.body.notified, 4);
   const none = await as(asker).post('/api/questions', {
-    title: 'Графын богино зам', body: 'Dijkstra алгоритмын санааг ойлгохгүй байна', subjectId: other,
+    title: 'Графын богино зам', body: 'Dijkstra алгоритмын санааг ойлгохгүй байна', subjectId: other, attempt: ATTEMPT,
   });
   assert.equal(none.body.notified, 0);
 });
@@ -358,4 +360,69 @@ test('сүүлийн сэжүүрийн хүсэлтэд шийдлийг дуу
   const base = { subject: 'С', topic: null, title: 'т', body: 'б', attempt: 'о', previousHints: [], maxHints: 3 };
   assert.doesNotMatch(buildHintPrompt({ ...base, hintNumber: 2 }), /сүүлийн сэжүүр/);
   assert.match(buildHintPrompt({ ...base, hintNumber: 3 }), /сүүлийн сэжүүр: шийдлийг бүү дуусга/);
+});
+
+// ------------------------------------------- Шүүмжийн дагуух өөрчлөлт
+
+test('оролдлого заавал (FR-37): оролдлогогүй асуулт 400, засахдаа арилгахгүй', async () => {
+  const base = { title: 'Рекурсийн суурь нөхцөл', body: 'Суурь нөхцөлийг яаж олох вэ гэдгийг ойлгохгүй байна', subjectId: subject };
+  assert.equal((await as(asker).post('/api/questions', base)).status, 400);
+  assert.equal((await as(asker).post('/api/questions', { ...base, attempt: 'богино' })).status, 400);
+  const ok = await as(asker).post('/api/questions', { ...base, attempt: ATTEMPT });
+  assert.equal(ok.status, 201);
+  assert.equal((await as(asker).patch(`/api/questions/${ok.body.id}`, { attempt: '' })).status, 400);
+});
+
+test('оролдлогоо нуувал зөвхөн асуугч, админд харагдаж, сэжүүрт ашиглагдсаар байна', async () => {
+  let seen = null;
+  setHintProvider(async ({ prompt }) => { seen = prompt; return { text: 'Суурь нөхцөлөө шалгаарай', model: 'stub' }; });
+  const admin = await login('admin@example.com', { name: 'Админ', role: 'admin' });
+  const q = await askQuestion(asker, subject, { attempt: ATTEMPT, attemptPublic: false });
+
+  const other = (await as(helper1).get(`/api/questions/${q}`)).body.question;
+  assert.equal(other.attempt, null);
+  assert.equal(other.attemptPublic, false);
+  assert.equal(other.hasAttempt, true);
+  assert.equal((await as(asker).get(`/api/questions/${q}`)).body.question.attempt, ATTEMPT);
+  assert.equal((await as(admin).get(`/api/questions/${q}`)).body.question.attempt, ATTEMPT);
+
+  assert.equal((await as(asker).post(`/api/questions/${q}/hints`)).status, 201);
+  assert.match(seen, /prev, cur, next/);
+
+  // Дараа нь харуулахаар сольж болно
+  await as(asker).patch(`/api/questions/${q}`, { attemptPublic: true });
+  assert.equal((await as(helper1).get(`/api/questions/${q}`)).body.question.attempt, ATTEMPT);
+  // Анхдагч нь харагдана
+  const pub = await askQuestion(asker, subject, { attempt: ATTEMPT });
+  assert.equal((await as(helper1).get(`/api/questions/${pub}`)).body.question.attempt, ATTEMPT);
+});
+
+test('эх хариулт нуугдвал түүнээс зохиосон сорил харагдахгүй', async () => {
+  const { a } = await verifiedAnswer();
+  const id = await createQuiz(asker, a);
+  assert.equal((await as(outsider).get(`/api/quizzes?subject=${subject}`)).body.quizzes.length, 1);
+
+  await pool.query('UPDATE answers SET is_hidden = TRUE WHERE id = $1', [a]);
+  assert.equal((await as(outsider).get(`/api/quizzes?subject=${subject}`)).body.quizzes.length, 0);
+  assert.equal((await as(outsider).get(`/api/quizzes/${id}`)).status, 404);
+  assert.equal((await as(outsider).get('/api/quizzes/practice')).body.quizzes?.length ?? 0, 0);
+});
+
+test('сорилыг мэдээлж (FR-15), админ нууна (FR-16)', async () => {
+  const admin = await login('admin@example.com', { name: 'Админ', role: 'admin' });
+  const { a } = await verifiedAnswer();
+  const id = await createQuiz(asker, a);
+
+  assert.equal((await as(asker).post('/api/reports', { targetType: 'quiz', targetId: id, reason: 'Буруу, төөрөгдүүлсэн мэдээлэл' })).status, 400);
+  assert.equal((await as(outsider).post('/api/reports', { targetType: 'quiz', targetId: id, reason: 'Буруу, төөрөгдүүлсэн мэдээлэл' })).status, 201);
+
+  const list = (await as(admin).get('/api/admin/reports')).body.reports;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].quizId, id);
+  assert.equal(list[0].ownerName, 'Энхжин');
+  assert.match(list[0].preview, /Хоосон жагсаалтын/);
+
+  assert.equal((await as(admin).patch(`/api/admin/reports/${list[0].id}`, { action: 'hide' })).status, 204);
+  assert.equal((await as(outsider).get(`/api/quizzes/${id}`)).status, 404);
+  assert.equal((await as(admin).get(`/api/quizzes/${id}`)).status, 200);
 });

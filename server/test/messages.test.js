@@ -39,7 +39,7 @@ test('өөртөө, байхгүй хэрэглэгчид мессеж илгэ�
 
 test('мэдэгдлийг уншсан болгоно; бусдын мэдэгдэлд хүрэхгүй (FR-19, NFR-03)', async () => {
   const { rows } = await pool.query("INSERT INTO subjects (name) VALUES ('Х') RETURNING id");
-  const q = await as(bat).post('/api/questions', { title: 'Асуултын гарчиг', body: 'Асуултын дэлгэрэнгүй агуулга', subjectId: rows[0].id });
+  const q = await as(bat).post('/api/questions', { title: 'Асуултын гарчиг', body: 'Асуултын дэлгэрэнгүй агуулга', subjectId: rows[0].id, attempt: 'Өөрөө бодож үзсэн боловч гацсан' });
   await as(saraa).post(`/api/questions/${q.body.id}/answers`, { body: 'Хариулт ба тайлбар энд байна' });
   await as(dorj).post(`/api/questions/${q.body.id}/answers`, { body: 'Өөр хариулт ба тайлбар' });
 

@@ -22,7 +22,7 @@ export default function QuizNewPage() {
   if (!answerId) {
     return (
       <div className="narrow">
-        <Empty title="Эх хариулт сонгоогүй байна">Сорилыг баталгаажсан хариултын доорх “Сорил зохиох” товчоор эхлүүлнэ.</Empty>
+        <Empty title="Эх хариулт сонгоогүй байна">Сорилыг туслагчид зөв гэж үнэлсэн хариултын доорх “Сорил зохиох” товчоор эхлүүлнэ.</Empty>
       </div>
     );
   }
@@ -52,8 +52,8 @@ export default function QuizNewPage() {
           <span className="tag">{src.subject.name}</span>
           {src.topic && <span className="tag tag-topic">{src.topic.name}</span>}
           {src.isVerified
-            ? <span className="verified-inline"><ShieldCheck size={14} />Баталгаажсан хариулт</span>
-            : <span className="tag tag-warn">Баталгаажаагүй</span>}
+            ? <span className="verified-inline"><ShieldCheck size={14} />Туслагчид зөв гэж үнэлсэн</span>
+            : <span className="tag tag-warn">Туслагчийн үнэлгээ хүрэлцээгүй</span>}
         </div>
         <Link to={`/questions/${src.question.id}`} className="strong">{src.question.title}</Link>
         <details>
@@ -63,7 +63,7 @@ export default function QuizNewPage() {
       </section>
 
       {!src.isVerified ? (
-        <p className="warn">Сорилыг зөвхөн тухайн хичээлийн туслагчид баталгаажуулсан хариултаас зохионо. Буруу тайлбараас буруу сорил үүсэхээс сэргийлнэ.</p>
+        <p className="warn">Сорилыг зөвхөн тухайн хичээлийн туслагчид зөв гэж үнэлсэн хариултаас зохионо. Буруу тайлбараас буруу сорил үүсэхээс сэргийлнэ.</p>
       ) : (
         <form className="form panel" onSubmit={submit}>
           <div className="hint">

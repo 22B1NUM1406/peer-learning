@@ -26,7 +26,7 @@ export default function AskPage() {
   const mine = useApi('/subjects/mine').data?.subjectIds ?? [];
 
   const [form, setForm] = useState({
-    title: '', body: '', attempt: '', isAnonymous: false,
+    title: '', body: '', attempt: '', attemptPublic: true, isAnonymous: false,
     subjectId: search.get('subject') ?? '', topicId: search.get('topic') ?? '',
   });
   const [loaded, setLoaded] = useState(!editing);
@@ -39,7 +39,7 @@ export default function AskPage() {
     if (!editing) return;
     api(`/questions/${id}`).then(({ question: q }) => {
       setForm({
-        title: q.title, body: q.body, attempt: q.attempt ?? '', isAnonymous: q.isAnonymous,
+        title: q.title, body: q.body, attempt: q.attempt ?? '', attemptPublic: q.attemptPublic ?? true, isAnonymous: q.isAnonymous,
         subjectId: String(q.subject.id), topicId: q.topic ? String(q.topic.id) : '',
       });
       setLoaded(true);
@@ -66,14 +66,14 @@ export default function AskPage() {
       if (editing) {
         await api(`/questions/${id}`, {
           method: 'PATCH',
-          body: { title: form.title, body: form.body, subjectId: Number(form.subjectId), topicId: form.topicId || null, attempt: form.attempt },
+          body: { title: form.title, body: form.body, subjectId: Number(form.subjectId), topicId: form.topicId || null, attempt: form.attempt, attemptPublic: form.attemptPublic },
         });
         toast('Асуулт хадгалагдлаа');
         navigate(`/questions/${id}`);
       } else {
         const d = await api('/questions', {
           method: 'POST',
-          body: { ...form, subjectId: Number(form.subjectId), topicId: form.topicId || null, attempt: form.attempt || null },
+          body: { ...form, subjectId: Number(form.subjectId), topicId: form.topicId || null },
         });
         toast(d.notified > 0
           ? `Асуулт нийтлэгдлээ. Энэ хичээлийн ${d.notified} туслагчид мэдэгдэл очлоо`
@@ -142,14 +142,25 @@ export default function AskPage() {
             placeholder="Юуг ойлгохгүй байгаа, юу оролдсоноо бичвэл илүү сайн хариулт авна. Кодоо ``` дотор хуулж оруулаарай." />
         </div>
 
-        {/* 1-р шат: оюутан эхлээд өөрөө оролдоно. Оролдлого бичсэн бол хиймэл оюун ухаанаас сэжүүр авна. */}
+        {/* 1-р шат (FR-37): оюутан эхлээд өөрөө оролдоно. Оролдлого заавал; бусдад харуулах эсэхээ өөрөө сонгоно. */}
         <div className="field attempt-field">
-          <label htmlFor="q-attempt" className="field-label"><Lightbulb size={15} />Юуг оролдсон бэ? <span className="muted">(заавал биш)</span></label>
-          <textarea id="q-attempt" rows={4} maxLength={5000} value={form.attempt}
+          <label htmlFor="q-attempt" className="field-label"><Lightbulb size={15} />Юуг оролдсон бэ?</label>
+          <textarea id="q-attempt" rows={4} required minLength={10} maxLength={5000} value={form.attempt}
             onChange={(e) => setForm((f) => ({ ...f, attempt: e.target.value }))}
             placeholder="Өөрөө юу хийж үзсэн, хаана гацсанаа бичнэ үү. Жишээ нь: давталтаар бичиж чадсан, рекурсээр суурь нөхцөлийг ойлгохгүй байна." />
           <small className="field-help">
-            Оролдлогоо бичвэл асуултаа нийтэлсний дараа хиймэл оюун ухаанаас сэжүүр авч болно. Сэжүүр бэлэн хариулт өгөхгүй, дараагийн алхмыг л чиглүүлнэ.
+            Юунаас эхлэхээ мэдэхгүй байвал аль хэсэг дээр гацсанаа бичихэд хангалттай. Асуултаа нийтэлсний дараа хиймэл оюун
+            ухаанаас сэжүүр авч болно: сэжүүр бэлэн хариулт өгөхгүй, дараагийн алхмыг л чиглүүлнэ.
+          </small>
+          <label className="check">
+            <input type="checkbox" checked={form.attemptPublic}
+              onChange={(e) => setForm((f) => ({ ...f, attemptPublic: e.target.checked }))} />
+            Оролдлогоо бусад оюутанд харуулах
+          </label>
+          <small className="field-help">
+            {form.attemptPublic
+              ? 'Хариулагчид таны оролдлогыг хараад яг гацсан газарт тань тайлбарлана.'
+              : 'Оролдлого зөвхөн танд болон хиймэл оюун ухааны сэжүүрт харагдана.'}
           </small>
         </div>
 

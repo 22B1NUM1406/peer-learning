@@ -10,7 +10,7 @@ import * as repo from './moderation.repo.js';
 
 // Moderation модуль: мэдээлэх (FR-15), хянах (FR-16), түдгэлзүүлэх (FR-18)
 
-export const TARGET_TYPES = ['question', 'answer', 'comment', 'resource', 'message'];
+export const TARGET_TYPES = ['question', 'answer', 'comment', 'resource', 'message', 'quiz'];
 
 // FR-15-ын нэмэлт (2.1.7): "Шалгалтын материал" шалтгааныг асуулгын нээлттэй хариултаас нэмсэн
 export const REASONS = ['Буруу, төөрөгдүүлсэн мэдээлэл', 'Зохисгүй агуулга', 'Спам, сурталчилгаа', 'Шалгалтын материал', 'Бусад'];
@@ -76,6 +76,7 @@ async function deleteTarget(type, id) {
     }
     case 'comment': return query('DELETE FROM comments WHERE id = $1', [id]);
     case 'message': return query('DELETE FROM messages WHERE id = $1', [id]);
+    case 'quiz': return query('DELETE FROM quiz_questions WHERE id = $1', [id]);
   }
 }
 

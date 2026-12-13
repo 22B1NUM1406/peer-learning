@@ -77,7 +77,8 @@ export default function QuestionPage() {
 
           {q.attempt && (
             <div className="attempt-block">
-              <div className="attempt-label"><Lightbulb size={14} />Асуугчийн оролдлого</div>
+              <div className="attempt-label"><Lightbulb size={14} />Асуугчийн оролдлого
+                {q.isMine && !q.attemptPublic && <span className="muted small"> · зөвхөн танд харагдана</span>}</div>
               <RichText text={q.attempt} />
             </div>
           )}
@@ -197,7 +198,7 @@ function Answer({ a, question, run, confirm }) {
     ? run(() => api(`/answers/${a.id}/vote`, { method: a.votedByMe ? 'DELETE' : 'POST' }))
     : navigate(loginPath(location)));
   const toggleVerify = () => run(() => api(`/answers/${a.id}/verification`, { method: a.verifiedByMe ? 'DELETE' : 'PUT' }),
-    a.verifiedByMe ? 'Баталгаажуулалтаа буцаалаа' : 'Зөв гэж баталгаажууллаа');
+    a.verifiedByMe ? 'Үнэлгээгээ буцаалаа' : 'Зөв гэж үнэллээ');
   const toggleAccept = () => run(() => api(`/questions/${question.id}/accepted`, {
     method: 'PUT', body: { answerId: a.isAccepted ? null : a.id },
   }), a.isAccepted ? '“Тусалсан” тэмдэглэгээг болиулав' : '“Тусалсан” гэж тэмдэглэлээ');
@@ -218,10 +219,10 @@ function Answer({ a, question, run, confirm }) {
           {a.isAccepted && <span className="accepted-label"><CircleCheck size={15} />Асуугчид тусалсан</span>}
           {a.isVerified && (
             <span className="verified-label" title={`Энэ хичээлийн ${a.verifyCount} туслагч зөв гэж үнэлсэн`}>
-              <ShieldCheck size={15} />Баталгаажсан · {a.verifyCount} туслагч
+              <ShieldCheck size={15} />Туслагчид зөв гэж үнэлсэн · {a.verifyCount}
             </span>
           )}
-          <InfoTip label="“Тусалсан” ба “Баталгаажсан”-ын ялгаа"><VerifyExplain /></InfoTip>
+          <InfoTip label="“Тусалсан” ба “Туслагчид зөв гэж үнэлсэн”-ий ялгаа"><VerifyExplain /></InfoTip>
         </div>
       )}
       <div className="answer-body">
@@ -260,17 +261,17 @@ function Answer({ a, question, run, confirm }) {
               )}
               {a.canVerify && (
                 <button className={`verify-btn ${a.verifiedByMe ? 'on' : ''}`} onClick={toggleVerify} aria-pressed={a.verifiedByMe}
-                  title="Та энэ хичээлийн туслагч. Хариулт зөв бол баталгаажуулна уу">
-                  <ShieldCheck size={14} />{a.verifiedByMe ? 'Баталгаажуулсан' : 'Зөв гэж баталгаажуулах'}
+                  title="Та энэ хичээлийн туслагч. Хариулт зөв бол үнэлнэ үү">
+                  <ShieldCheck size={14} />{a.verifiedByMe ? 'Зөв гэж үнэлсэн' : 'Зөв гэж үнэлэх'}
                   {!a.isVerified && <span className="verify-count">{a.verifyCount}/{a.verifyThreshold}</span>}
                 </button>
               )}
-              {a.canVerify && !a.verifiedByMe && <InfoTip label="Баталгаажуулах гэж юу вэ"><VerifyExplain /></InfoTip>}
+              {a.canVerify && !a.verifiedByMe && <InfoTip label="Туслагчийн үнэлгээ гэж юу вэ"><VerifyExplain /></InfoTip>}
               {!a.canVerify && !a.isVerified && a.verifyCount > 0 && (
-                <span className="muted small"><ShieldCheck size={13} /> {a.verifyCount}/{a.verifyThreshold} баталгаажуулалт</span>
+                <span className="muted small"><ShieldCheck size={13} /> {a.verifyCount}/{a.verifyThreshold} туслагчийн үнэлгээ</span>
               )}
               {user && a.isVerified && (
-                <Link to={`/quizzes/new?answer=${a.id}`} className="link-btn" title="Энэ баталгаажсан тайлбараас сорилын асуулт зохионо">
+                <Link to={`/quizzes/new?answer=${a.id}`} className="link-btn" title="Туслагчид зөв гэж үнэлсэн энэ тайлбараас сорилын асуулт зохионо">
                   <ListChecks size={14} />Сорил зохиох
                 </Link>
               )}
@@ -314,9 +315,9 @@ function VerifyExplain() {
   return (
     <>
       <strong>“Тусалсан”</strong>-ыг асуусан оюутан тэмдэглэдэг: хариулт өөрт нь тусалсан гэсэн үг.{' '}
-      <strong>“Баталгаажсан”</strong> гэдэг нь энэ хичээлийн туслагч хариултыг зөв гэж үнэлсэн: туслагч цөөн (4-өөс бага)
-      хичээлд нэг, бусад хичээлд хоёр туслагчийн үнэлгээ хэрэгтэй.
-      Зөвхөн баталгаажсан хариултаас сорил зохионо.
+      <strong>“Туслагчид зөв гэж үнэлсэн”</strong> гэдэг нь энэ хичээлийг туслах хичээлээр сонгосон оюутан хариултыг зөв гэж
+      үнэлсэн: туслагч цөөн (4-өөс бага) хичээлд нэг, бусад хичээлд хоёр туслагчийн үнэлгээ хэрэгтэй. Энэ нь багшийн
+      баталгаа биш тул алдаа олвол “Мэдээлэх”-ээр мэдэгдээрэй. Зөвхөн ийм хариултаас сорил зохионо.
     </>
   );
 }

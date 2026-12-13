@@ -39,8 +39,11 @@ export async function createQuiz(db, { authorId, source, prompt, explanation, op
   return id;
 }
 
-// Харагдах сорил: өөрөө болон эх асуулт нь нуугдаагүй
-const VISIBLE = 'NOT qq.is_hidden AND NOT sq.is_hidden';
+// Сорилын эх хариулт нуугдсан эсвэл устсан бол сорил ч харагдахгүй: буруу хариулт сорилд тархахаас сэргийлнэ
+const SOURCE_ANSWER_OK = 'EXISTS (SELECT 1 FROM answers sa WHERE sa.id = qq.source_answer_id AND NOT sa.is_hidden)';
+
+// Харагдах сорил: өөрөө, эх асуулт, эх хариулт нь нуугдаагүй
+const VISIBLE = `NOT qq.is_hidden AND NOT sq.is_hidden AND ${SOURCE_ANSWER_OK}`;
 
 // Оюутан бүрийн эхний оролдлого (зохиогчийнхыг хасна)
 const FIRST_ATTEMPTS = `(
@@ -79,7 +82,7 @@ export async function listQuizzes({ subjectId, topicId, sort, viewerId, limit, o
 
 export async function findQuiz(id) {
   const { rows } = await query(
-    `SELECT qq.id, qq.prompt, qq.explanation, qq.created_at, qq.is_hidden, sq.is_hidden AS source_hidden,
+    `SELECT qq.id, qq.prompt, qq.explanation, qq.created_at, qq.is_hidden, (sq.is_hidden OR NOT ${SOURCE_ANSWER_OK}) AS source_hidden,
             qq.author_id, u.name AS author_name, u.reputation AS author_reputation,
             qq.source_question_id, sq.title AS source_title, qq.source_answer_id,
             s.id AS subject_id, s.name AS subject_name, t.id AS topic_id, t.name AS topic_name

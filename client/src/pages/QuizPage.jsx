@@ -6,6 +6,8 @@ import { useApi } from '../lib/hooks.js';
 import { useFeedback } from '../lib/feedback.jsx';
 import RichText from '../components/RichText.jsx';
 import { ErrorText, Loading } from '../components/ui.jsx';
+import ReportButton from '../components/ReportButton.jsx';
+import { useAuth } from '../lib/auth.jsx';
 
 // 2-р шат: сорил бөглөх. Хариулсны дараа зөв хариулт, тайлбар, эх асуулт харагдана (сэргээн санах замаар суралцах).
 export default function QuizPage() {
@@ -18,6 +20,7 @@ export default function QuizPage() {
 export function QuizRunner({ id, practice }) {
   const { data, error, loading, reload } = useApi(`/quizzes/${id}`);
   const { toast, confirm } = useFeedback();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [choice, setChoice] = useState(null);
   const [result, setResult] = useState(null);     // энэ удаагийн хариулт
@@ -167,6 +170,8 @@ export function QuizRunner({ id, practice }) {
             : <span>Алдааны хувь {z.stats.minAttempts} оюутан бөглөсний дараа гарна</span>}
           {z.author && <span>Зохиосон: <Link to={`/users/${z.author.id}`}>{z.author.name}</Link></span>}
           {z.isMine && <button className="link-btn danger" onClick={remove}><Trash2 size={13} />Устгах</button>}
+          {/* Буруу хариулт сорилд тархвал оюутнууд мэдээлж, админ нууна (FR-15) */}
+          {!z.isMine && user && <ReportButton targetType="quiz" targetId={z.id} />}
         </div>
       </section>
       {z.isMine && <p className="muted small">Энэ таны зохиосон сорил тул зөв хариулт харагдаж байна. Өөрийн сорилыг бөглөх боломжгүй.</p>}

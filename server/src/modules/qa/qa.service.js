@@ -66,7 +66,10 @@ export async function getQuestion(id, viewer) {
     createdAt: q.created_at,
     subject: { id: q.subject_id, name: q.subject_name },
     topic: q.topic_id ? { id: q.topic_id, name: q.topic_name } : null,
-    attempt: q.attempt,
+    // FR-37: асуугч нуусан бол оролдлого зөвхөн өөрт нь (болон админд) харагдана; сэжүүрт ашиглагдсаар байна
+    attempt: q.attempt_public || isMine || isAdmin(viewer) ? q.attempt : null,
+    attemptPublic: q.attempt_public,
+    hasAttempt: !!q.attempt,
     isAnonymous: q.is_anonymous,
     isHidden: q.is_hidden,
     author: authorFor(q, viewer, { anonymous: q.is_anonymous }),

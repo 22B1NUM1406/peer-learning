@@ -129,7 +129,7 @@ Session cookie: `sid`, `HttpOnly`, `Secure`, `SameSite=Lax`, 7 хоног. Railw
 | Арга | Зам | Эрх | Тайлбар |
 |---|---|---|---|
 | GET | `/api/reports/reasons` | 👤 | Шалтгааны жагсаалт: "Буруу, төөрөгдүүлсэн мэдээлэл", "Зохисгүй агуулга", "Спам, сурталчилгаа", "Шалгалтын материал", "Бусад" |
-| POST | `/api/reports` | 👤 | `{targetType, targetId, reason, details?}`. `reason` нь дээрх жагсаалтын нэг. Ижил контентыг дахин мэдээлэхэд 409, өөрийн контентод 400. Мессежийг зөвхөн хүлээн авагч мэдээлнэ |
+| POST | `/api/reports` | 👤 | `{targetType, targetId, reason, details?}`. `targetType`: question, answer, comment, resource, message, quiz. `reason` нь дээрх жагсаалтын нэг. Ижил контентыг дахин мэдээлэхэд 409, өөрийн контентод 400. Мессежийг зөвхөн хүлээн авагч мэдээлнэ |
 | GET | `/api/admin/reports` | 🛡 | `?status=open` |
 | PATCH | `/api/admin/reports/:id` | 🛡 | `{action: "hide" \| "delete" \| "dismiss"}`. Контентыг нууж, устгаж эсвэл мэдээллийг хааж, `status`-ийг шинэчилнэ |
 | GET | `/api/admin/users` | 🛡 | `?status=suspended&q=`: хэрэглэгчийн жагсаалт (P10-ын "Түдгэлзсэн хэрэглэгчид") |
@@ -184,7 +184,7 @@ README.md-ийн "Хавтасны бүтэц" хэсгийг үзнэ үү.
 |---|---|---|
 | GET | `/api/subjects/:id/topics` | Хичээлийн сэдвүүд, асуултын тоотой |
 | POST | `/api/subjects/:id/topics` | `{ name }`. Ижил нэртэй (том жижиг үсэг ялгахгүй) байвал байгааг нь буцаана (200), шинэ бол 201. Нэг өдөрт 20 |
-| POST/PATCH | `/api/questions`, `/api/questions/:id` | Нэмэлт талбар: `topicId` (тухайн хичээлийнх байх ёстой, эс бөгөөс 400), `attempt` ("Юуг оролдсон бэ", 10–5000 тэмдэгт; хоосон бол арилна). Хичээл солиход сэдэв арилна |
+| POST/PATCH | `/api/questions`, `/api/questions/:id` | Нэмэлт талбар: `topicId` (тухайн хичээлийнх байх ёстой, эс бөгөөс 400), `attempt` ("Юуг оролдсон бэ", 10–5000 тэмдэгт; POST-д заавал (FR-37), PATCH-аар арилгах боломжгүй), `attemptPublic` (анхдагч `true`; `false` бол оролдлого зөвхөн асуугч, админ болон сэжүүрт харагдана). Хичээл солиход сэдэв арилна |
 | GET | `/api/questions?topic=` | Сэдвээр шүүнэ |
 
 ### Хиймэл оюун ухааны сэжүүр
@@ -192,7 +192,7 @@ README.md-ийн "Хавтасны бүтэц" хэсгийг үзнэ үү.
 | Арга | Зам | Тайлбар |
 |---|---|---|
 | POST | `/api/questions/:id/hints` | Зөвхөн асуугч. `attempt` бөглөөгүй бол 400. Нэг асуултад 3 (409), нэг өдөрт 15 (429). `ANTHROPIC_API_KEY` тохируулаагүй эсвэл API алдаа гарвал 503, юу ч хадгалахгүй. Хариу: `{ hint: {id, body, createdAt}, hintsLeft }` |
-| GET | `/api/questions/:id` | Нэмэлт: `hints[]` (хэн авсныг харуулахгүй), `hintsLeft`, `canRequestHint`, `topic`, `attempt` |
+| GET | `/api/questions/:id` | Нэмэлт: `hints[]` (хэн авсныг харуулахгүй), `hintsLeft`, `canRequestHint`, `topic`, `attempt` (нуусан бол бусдад `null`), `attemptPublic`, `hasAttempt` |
 
 Загварт бэлэн хариулт, бүрэн код өгөхийг хориглож, оюутны оролдлогоос эхлэн дараагийн нэг алхмыг чиглүүлэхийг шаарддаг (`server/src/lib/ai.js`). Орчны хувьсагч: `ANTHROPIC_API_KEY`, `AI_MODEL` (заавал биш).
 

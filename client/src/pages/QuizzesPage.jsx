@@ -14,7 +14,7 @@ export default function QuizzesPage() {
     <div className="narrow">
       <PageHeader
         title="Сорил"
-        sub="Оюутнууд баталгаажсан хариултаас зохиосон асуултууд. Бодож, тайлбарыг уншаад мэдлэгээ бататгаарай."
+        sub="Туслагчид зөв гэж үнэлсэн хариултаас оюутнуудын зохиосон асуултууд. Бодож, тайлбарыг уншаад мэдлэгээ бататгаарай."
         actions={(
           <>
           <Link to={`/quizzes/practice${subject ? `?subject=${subject}` : ''}`} className="btn btn-primary"><Layers size={16} />5 асуултаар давтах</Link>
